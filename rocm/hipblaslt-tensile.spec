@@ -2,10 +2,10 @@
 ## INITENV SET HIPBLASLT_TENSILE_LIBPATH %{i}/tensile
 ## INCLUDE rocm/hipblaslt-common
 ### RPM external hipblaslt-tensile %{rocm_version_num}
+BuildRequires: py3-joblib py3-msgpack py3-packaging py3-PyYAML
 
 %define rocm_project hipblaslt
-%{expand:%(i=80; for t in $(echo "%{rocm_targets}" | tr ';' ' '); do echo "Source${i}: https://cmsrep.cern.ch/cmssw/download/%{rocm_project}/%{rocm_version_num}/%{_arch}?cmsdist-generated=1&v=1&output=/tensile-${t}.tar.gz"; i=$((i+1)); done)}
-BuildRequires: py3-joblib py3-msgpack py3-packaging py3-PyYAML
+%{expand:%(i=80; for t in $(echo "%{rocm_targets}" | tr ';' ' '); do echo "Source${i}: https://cmsrep.cern.ch/cmssw/download/%{rocm_project}/%{rocm_version_num}/%{_arch}?cmsdist-generated=1&v=2&output=/tensile-${t}.tar.gz"; i=$((i+1)); done)}
 
 %define set_gpu_archs                         \
   GPU_ARCHS=$(cat %{_builddir}/gpu-archs.txt) \
@@ -21,7 +21,7 @@ BuildRequires: py3-joblib py3-msgpack py3-packaging py3-PyYAML
 
 %define ROCMPostInstall                                                           \
   for t in $(echo "${GPU_ARCHS}" |  tr ';' ' '); do                               \
-    o=$(grep "^${t}:" %{_builddir}/gpu-sources.txt | cut -d: -f1 | sed 's|.*/||') \
+    o=$(grep "^${t}:" %{_builddir}/gpu-sources.txt | cut -d: -f2 | sed 's|.*/||') \
     tar -C %{i}/lib64/hipblaslt/library -czf %{_builddir}/${o} ${t}               \
   done                                                                            \
   rm -rf %{i}                                                                     \
