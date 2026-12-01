@@ -30,6 +30,7 @@ Requires: py3-pybind11
 Requires: fwlite_python_tools
 Requires: utm
 Requires: llvm
+Requires: xtd
 
 ## INCLUDE cmssw-drop-tools
 ## INCLUDE scram/tool-conf-src
