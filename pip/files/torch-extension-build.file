@@ -1,9 +1,9 @@
 ## INCLUDE cpp-standard
 ## INCLUDE compilation_flags
-## INCLUDE microarch_flags
+## INCLUDE system_microarch
 BuildRequires: cmake ninja
 Requires: zlib abseil-cpp
-%define build_flags -O2 %{?arch_build_flags} %{default_microarch}
+%define build_flags -O2 %{?arch_build_flags} %{system_microarch}
 
 %define PipPreBuild \
   export CPATH="${PY3_PYBIND11_ROOT}/include" \
