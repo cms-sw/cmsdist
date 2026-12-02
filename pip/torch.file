@@ -1,4 +1,4 @@
-## INCLUDE microarch_flags
+## INCLUDE system_microarch
 ## INCLUDE cpp-standard
 %define default_pkgname py3-torch
 %define source0 git+https://github.com/pytorch/pytorch.git?obj=main/v%{realversion}&export=torch-%{realversion}&submodules=1&output=/source.tar.gz
