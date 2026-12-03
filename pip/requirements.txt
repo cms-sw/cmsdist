@@ -409,7 +409,6 @@ stack-data==0.6.3
 stevedore==5.9.1
 subprocess32==3.5.4
 sympy==1.14.0
-tables==3.11.1
 tabulate==0.10.0
 tblib==3.2.2
 tenacity==9.2.1
