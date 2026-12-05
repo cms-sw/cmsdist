@@ -1,5 +1,5 @@
-### RPM external geant4 11.5.cand00
-%define tag 1911d42e47a755f0dee1049ddd69a1b6c16b167c
+### RPM external geant4 11.5.0
+%define tag fa6599bdfb5e87df16513f09129c692d1805bf13
 %define branch cms/v%{realversion}
 %define github_user cms-externals
 Source: git+https://github.com/%github_user/%{n}.git?obj=%{branch}/%{tag}&export=%{n}.%{realversion}&output=/%{n}.%{realversion}-%{tag}.tgz
