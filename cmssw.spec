@@ -1,4 +1,4 @@
-### RPM cms cmssw CMSSW_12_6_0_G4114Ref10
+### RPM cms cmssw CMSSW_12_6_0_G41150
 
 Requires: cmssw-tool-conf
 
