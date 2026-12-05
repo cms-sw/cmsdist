@@ -4,6 +4,8 @@
 %define patchsrc \
   grep -q 'CMAKE_CXX_STANDARD 14' CMakeLists.txt \
   sed -i -e 's|CMAKE_CXX_STANDARD 14|CMAKE_CXX_STANDARD %{cms_cxx_standard}|' CMakeLists.txt \
+  grep -q 'cmake_minimum_required(VERSION 3.0)' CMakeLists.txt \
+  sed -i -e 's|cmake_minimum_required.*|cmake_minimum_required(VERSION 3.10)|' CMakeLists.txt \
   grep -q 'use_ninja=False' setup.py \
   sed -i -e 's|use_ninja=False|use_ninja=True|' setup.py \
   grep "'cxx': \\['-O2'\\]" setup.py \
