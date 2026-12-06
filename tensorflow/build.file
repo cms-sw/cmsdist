@@ -101,14 +101,13 @@ BAZEL_OPTS="$BAZEL_OPTS"
 %if "%{?arch_build_flags}"
 BAZEL_OPTS="$BAZEL_OPTS $(echo %{arch_build_flags} | tr ' ' '\n' | grep -v '^$' | sed -e 's|^|--copt=|' | tr '\n' ' ')"
 %endif
-tf_build_jobs=%{compiling_processes}
+BAZEL_OPTS="$BAZEL_OPTS --config=%{build_type} --cxxopt=-std=c++%{cms_cxx_standard} --host_cxxopt=-std=c++%{cms_cxx_standard} --jobs %{compiling_processes}"
 %if "%{selected_microarch_name}" == "x86-64-v2"
-# Limit concurrent compiler memory use for the x86-64-v2 build.
-if [ "$tf_build_jobs" -gt 12 ]; then
-  tf_build_jobs=12
-fi
+# Clang 23's v2 unaligned-load tuning causes runaway SelectionDAG combining in
+# this AVX-512 kernel. Keep the v2 ISA and -O2, but use generic tuning for it.
+BAZEL_OPTS="$BAZEL_OPTS --per_file_copt=external/XNNPACK/ynnpack/kernels/unary/x86_avx512[.]cc@-mtune=generic"
+BAZEL_OPTS="$BAZEL_OPTS --host_per_file_copt=external/XNNPACK/ynnpack/kernels/unary/x86_avx512[.]cc@-mtune=generic"
 %endif
-BAZEL_OPTS="$BAZEL_OPTS --config=%{build_type} --cxxopt=-std=c++%{cms_cxx_standard} --host_cxxopt=-std=c++%{cms_cxx_standard} --jobs $tf_build_jobs"
 BAZEL_OPTS="$BAZEL_OPTS --config=nogcp --config=nonccl"
 # Use release versions for the wheel and tf.__version__, as expected by CMS AOT tools.
 BAZEL_OPTS="$BAZEL_OPTS --repo_env=ML_WHEEL_TYPE=release"
