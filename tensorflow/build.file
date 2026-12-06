@@ -19,7 +19,13 @@
   fi
 
 ##Tensorflow Common build files
-BuildRequires: bazel java-env
+%if "%{?vectorized_package:set}" == "set"
+%define llvm_tf_package llvm-tf_%{vectorized_package}
+%else
+%define llvm_tf_package llvm-tf
+%endif
+%define llvm_tf_root %(echo %{llvm_tf_package}_ROOT | tr '[a-z-]' '[A-Z_]')
+BuildRequires: bazel java-env %{llvm_tf_package}
 #Keep all requires in separate file, so that can be included in py-tensorflow too
 ## INCLUDE cpp-standard
 ## INCLUDE tensorflow/tensorflow-requires
@@ -71,6 +77,8 @@ sed -i -e 's|lib/python[^/]*/site-packages/|lib/python%{cms_python3_major_minor_
 
 export PYTHON_BIN_PATH="$(which python3)"
 export USE_DEFAULT_PYTHON_LIB_PATH=1
+# Reuse the LLVM/MLIR archives built from the matching TensorFlow LLVM overlay.
+export LLVM_TF_ROOT=${%{llvm_tf_root}:?llvm-tf build dependency is required}
 export GCC_HOST_COMPILER_PATH="$(which gcc)"
 # TF 2.21's XLA CPU codegen intrinsics (xla/codegen/intrinsic/cpp, cc_to_llvm_ir)
 # compile C++ to LLVM IR with clang-only flags (-emit-llvm, -fno-sanitize=all, ...),
