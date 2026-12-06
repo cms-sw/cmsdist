@@ -8,7 +8,7 @@ Requires: gcc python3 zlib zstd
 ## INCLUDE compilation_flags
 ## INCLUDE microarch_flags
 
-%define branch cms/v%{realversion}
+%define branch cms/v%{realversion}-llvm-tf
 %define build_type opt
 %define keep_archives true
 %define repo_cache %{cmsroot}/tensorflow-repository_cache

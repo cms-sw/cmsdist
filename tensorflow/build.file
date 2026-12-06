@@ -1,5 +1,5 @@
 # Common settings 
-%define branch      cms/v%{realversion}
+%define branch      cms/v%{realversion}-llvm-tf
 %define github_user cms-externals
 %define build_type opt
 %define pythonOnly no
