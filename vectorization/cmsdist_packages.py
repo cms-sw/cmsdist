@@ -14,6 +14,7 @@ if machine() == "x86_64":
   MULTI_TARGET_PACKAGES = [
     "fastjet",
     "tensorflow-sources",
+    "llvm-tf",  # Build-only dependency selected by the TensorFlow source recipe.
     "tensorflow",
     "tensorflow-xla-runtime",
     "OpenBLAS",
