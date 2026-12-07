@@ -91,6 +91,7 @@ cmake ../%{n}-%{realversion} \
   -Dbuiltin_xxhash=ON \
   -Dbuiltin_openui5=ON \
   -Dbuiltin_jsroot=ON \
+  -Dbuiltin_mathjax=ON \
   -Dbuiltin_nlohmannjson=OFF \
   -Darrow=OFF \
   -DGSL_ROOT_DIR="${GSL_ROOT}" \
