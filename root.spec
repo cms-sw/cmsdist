@@ -1,10 +1,10 @@
-### RPM lcg root 6.41.99
+### RPM lcg root 6.42.01
 ## INITENV +PATH PYTHON3PATH %{i}/lib
 ## INITENV SET ROOTSYS %{i}
 ## INCLUDE compilation_flags
 ## INCLUDE cpp-standard
-%define tag eb65aad0b905f8481f26de2c5ff5ca50e442a400
-%define branch cms/v6-42-00-patches/d729e4a077e
+%define tag 118cebb95759d3a3710fea31eebe28f8184b9abd
+%define branch cms/v6-42-00-patches/aeb225f6a3d
 
 %define github_user cms-sw
 Source: git+https://github.com/%{github_user}/root.git?obj=%{branch}/%{tag}&export=%{n}-%{realversion}&output=/%{n}-%{realversion}-%{tag}.tgz
