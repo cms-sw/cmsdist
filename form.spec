@@ -18,6 +18,7 @@ CC="$(which gcc)"
 ./configure --prefix=%i \
             --bindir=%i/bin \
             --without-gmp \
+            --enable-native=no \
 %ifarch riscv64
             --build=%{_arch}-unknown-linux-gnu \
 %endif
