@@ -3,8 +3,8 @@
 ## INITENV SET ROOTSYS %{i}
 ## INCLUDE compilation_flags
 ## INCLUDE cpp-standard
-%define tag c8f5982db934e09ffd75796e72b51bc2502f9ab1
-%define branch cms/master/b2b3d121910
+%define tag c28e169dfa654e5727a5660f9be9ae89bf4793c8
+%define branch cms/master/261894e3875
 
 %define github_user cms-sw
 Source: git+https://github.com/%{github_user}/root.git?obj=%{branch}/%{tag}&export=%{n}-%{realversion}&output=/%{n}-%{realversion}-%{tag}.tgz
@@ -90,6 +90,8 @@ cmake ../%{n}-%{realversion} \
   -Dbuiltin_gl2ps=ON \
   -Dbuiltin_xxhash=ON \
   -Dbuiltin_openui5=ON \
+  -Dbuiltin_jsroot=ON \
+  -Dbuiltin_mathjax=ON \
   -Dbuiltin_nlohmannjson=OFF \
   -Darrow=OFF \
   -DGSL_ROOT_DIR="${GSL_ROOT}" \
