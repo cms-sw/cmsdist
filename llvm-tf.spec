@@ -48,22 +48,9 @@ export TF_SYSTEM_LIBS=zlib
 
 ./configure
 
-BAZEL_OPTS="--batch --output_user_root ../build"
-if [ $(${JAVA_HOME}/bin/java -version 2>&1 | grep -E -i 'openjdk version "[1-9]' | sed -E 's|.* "([0-9]+)[.].*|\1|') -ge 17 ]; then
-  BAZEL_OPTS="$BAZEL_OPTS --host_jvm_args=--add-opens=java.base/java.nio=ALL-UNNAMED"
-  BAZEL_OPTS="$BAZEL_OPTS --host_jvm_args=--add-opens=java.base/java.lang=ALL-UNNAMED"
-fi
-BAZEL_OPTS="$BAZEL_OPTS build --verbose_failures --config=%{build_type} --config=clang_local --config=nogcp --config=nonccl"
-BAZEL_OPTS="$BAZEL_OPTS --cxxopt=-std=c++%{cms_cxx_standard} --host_cxxopt=-std=c++%{cms_cxx_standard} --jobs %{compiling_processes}"
-%if "%{selected_microarch}"
-BAZEL_OPTS="$BAZEL_OPTS --copt=%{selected_microarch} --copt=-DEIGEN_USE_AVX512_GEMM_KERNELS=0"
-%endif
-%if "%{?arch_build_flags}"
-BAZEL_OPTS="$BAZEL_OPTS $(echo %{arch_build_flags} | tr ' ' '\n' | grep -v '^$' | sed -e 's|^|--copt=|' | tr '\n' ' ')"
-%endif
-BAZEL_OPTS="$BAZEL_OPTS --repo_env=ML_WHEEL_TYPE=release --repository_cache=%{repo_cache}"
+%define tf_bazel_vectorization 0
+## INCLUDE tensorflow/bazel-opts
 BAZEL_OPTS="$BAZEL_OPTS --@llvm-project//llvm:pfm=disable"
-BAZEL_OPTS="$BAZEL_OPTS --host_action_env=LD_LIBRARY_PATH=${LD_LIBRARY_PATH} --action_env=LD_LIBRARY_PATH=${LD_LIBRARY_PATH}"
 
 bazel $BAZEL_OPTS @llvm-project//llvm:all @llvm-project//mlir:all
 

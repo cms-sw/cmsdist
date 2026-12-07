@@ -1,0 +1,25 @@
+# Shared Bazel settings for TensorFlow and its prebuilt LLVM/MLIR package.
+BAZEL_OPTS="--batch --output_user_root ../build"
+if [ $(${JAVA_HOME}/bin/java -version 2>&1 | grep -E -i 'openjdk version "[1-9]' | sed -E 's|.* "([0-9]+)[.].*|\1|') -ge 17 ]; then
+  BAZEL_OPTS="$BAZEL_OPTS --host_jvm_args=--add-opens=java.base/java.nio=ALL-UNNAMED"
+  BAZEL_OPTS="$BAZEL_OPTS --host_jvm_args=--add-opens=java.base/java.lang=ALL-UNNAMED"
+fi
+# Use the CMS Clang configured by ./configure instead of Bazel's hermetic compiler.
+BAZEL_OPTS="$BAZEL_OPTS build --verbose_failures --config=%{build_type} --config=clang_local --config=nogcp --config=nonccl"
+BAZEL_OPTS="$BAZEL_OPTS --cxxopt=-std=c++%{cms_cxx_standard} --host_cxxopt=-std=c++%{cms_cxx_standard} --jobs %{compiling_processes}"
+%if "%{tf_bazel_vectorization}" == "1"
+%if "%{selected_microarch}"
+BAZEL_OPTS="$BAZEL_OPTS --copt=%{selected_microarch} --copt=-DEIGEN_USE_AVX512_GEMM_KERNELS=0"
+%endif
+%else
+%ifarch x86_64
+# Build one llvm-tf package with an ISA supported by both v2 and v3 consumers.
+BAZEL_OPTS="$BAZEL_OPTS --copt=-march=x86-64-v2 --copt=-DEIGEN_USE_AVX512_GEMM_KERNELS=0"
+%endif
+%endif
+%if "%{?arch_build_flags}"
+BAZEL_OPTS="$BAZEL_OPTS $(echo %{arch_build_flags} | tr ' ' '\n' | grep -v '^$' | sed -e 's|^|--copt=|' | tr '\n' ' ')"
+%endif
+BAZEL_OPTS="$BAZEL_OPTS --repo_env=ML_WHEEL_TYPE=release --repository_cache=%{repo_cache}"
+# Bazel tools execute with a cleared environment; keep the CMS runtime libraries visible.
+BAZEL_OPTS="$BAZEL_OPTS --host_action_env=LD_LIBRARY_PATH=${LD_LIBRARY_PATH} --action_env=LD_LIBRARY_PATH=${LD_LIBRARY_PATH}"
