@@ -1,5 +1,6 @@
-<tool revision="3">
+<tool revision="4">
   <lib name="HerwigAPI"/>
+  <lib name="Herwig"/>
   <client>
     <environment name="LIBDIR" default="$TOOL_BASE/lib/Herwig"/>
     <environment name="INCLUDE" default="$TOOL_BASE/include"/>
