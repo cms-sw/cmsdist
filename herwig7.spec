@@ -61,6 +61,11 @@ make %makeprocesses all V=1
 %install
 make %makeprocesses install LHAPDF_DATA_PATH=$LHAPDF_ROOT/share/LHAPDF
 
+# UBSAN needs RTTI for Herwig::ShowerHandler
+# https://github.com/cms-sw/cmssw/blob/master/GeneratorInterface/Herwig7Interface/src/Herwig7Weights.cc
+if [ -e %{i}/lib/Herwig/Herwig.so -a ! -e %{i}/lib/Herwig/libHerwig.so ] ; then
+  ln -s Herwig.so %{i}/lib/Herwig/libHerwig.so
+fi
 
 mv %{i}/bin/Herwig  %{i}/bin/Herwig-cms
 cat << \HERWIG_WRAPPER > %{i}/bin/Herwig
