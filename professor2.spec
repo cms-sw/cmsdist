@@ -1,20 +1,18 @@
 ### RPM external professor2 2.4.2
 ## INITENV +PATH PYTHON3PATH %i/lib/python%{cms_python3_major_minor_version}/site-packages
 ## INCLUDE cpp-standard
+## INCLUDE system_microarch
 
 Source: git+https://gitlab.com/hepcedar/professor.git?obj=main/professor-%{realversion}&export=professor-%{realversion}&output=/professor-%{realversion}.tgz
 Requires: py3-matplotlib root yoda eigen py3-iminuit
 BuildRequires: py3-cython py3-pip
 
-Patch0: professor2-ppc64-flag-change
-
 %prep
 %setup -n professor-%{realversion}
 
-%ifarch ppc64le
-%patch0 -p1
-%endif
-%ifarch riscv64
+%ifarch x86_64
+sed -i -e 's|-march=native|%{system_microarch}|' Makefile
+%else
 sed -i -e 's|-march=native||' Makefile
 %endif
 
