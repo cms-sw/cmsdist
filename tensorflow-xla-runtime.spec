@@ -25,7 +25,7 @@ rsync -a --no-o --no-g ${TENSORFLOW_ROOT}/xla-aot-runtime/ ./xla-aot-runtime/
 source %{_sourcedir}/env
 export CPATH="${CPATH}:${EIGEN_ROOT}/include/eigen3"
 
-CXXFLAGS="-fPIC -Wl,-z,defs %{arch_build_flags} ${CMS_EIGEN_CXX_FLAGS} %{selected_microarch}"
+CXXFLAGS="-fPIC -Wl,-z,defs -DEIGEN_USE_AVX512_GEMM_KERNELS=0 %{arch_build_flags} ${CMS_EIGEN_CXX_FLAGS} %{selected_microarch}"
 
 pushd xla-aot-runtime/src
   # remove unnecessary implementations that use symbols that are not even existing
