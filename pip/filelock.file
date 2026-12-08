@@ -1,1 +1,1 @@
-BuildRequires: py3-hatchling py3-hatch-vcs
+BuildRequires: py3-hatchling py3-hatch-vcs py3-hatch-fancy-pypi-readme py3-python-sbom
