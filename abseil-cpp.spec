@@ -1,13 +1,15 @@
-### RPM external abseil-cpp 20250814.1
+### RPM external abseil-cpp 20260526.0
 ## INCLUDE cpp-standard
 
 Source: https://github.com/abseil/abseil-cpp/archive/%{realversion}.tar.gz
 Patch0: patches/abseil-cpp-ubsan
+Patch1: patches/abseil-cpp-bmi2-include
 BuildRequires: cmake gmake
 
 %prep
 %setup -n %{n}-%{realversion}
 %patch0 -p1
+%patch1 -p1
 
 %build
 rm -rf ../build
