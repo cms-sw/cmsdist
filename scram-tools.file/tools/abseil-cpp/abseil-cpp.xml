@@ -3,6 +3,7 @@
   <lib name="absl_base"/>
   <lib name="absl_city"/>
   <lib name="absl_civil_time"/>
+  <lib name="absl_clock_interface"/>
   <lib name="absl_cord"/>
   <lib name="absl_cord_internal"/>
   <lib name="absl_cordz_functions"/>
@@ -32,6 +33,7 @@
   <lib name="absl_flags_reflection"/>
   <lib name="absl_flags_usage"/>
   <lib name="absl_flags_usage_internal"/>
+  <lib name="absl_generic_printer_internal"/>
   <lib name="absl_graphcycles_internal"/>
   <lib name="absl_hash"/>
   <lib name="absl_hashtable_profiler"/>
@@ -73,13 +75,14 @@
   <lib name="absl_raw_hash_set"/>
   <lib name="absl_raw_logging_internal"/>
   <lib name="absl_scoped_set_env"/>
+  <lib name="absl_source_location"/>
   <lib name="absl_spinlock_wait"/>
   <lib name="absl_stacktrace"/>
   <lib name="absl_status"/>
+  <lib name="absl_status_builder"/>
   <lib name="absl_statusor"/>
   <lib name="absl_str_format_internal"/>
   <lib name="absl_strerror"/>
-  <lib name="absl_string_view"/>
   <lib name="absl_strings"/>
   <lib name="absl_strings_internal"/>
   <lib name="absl_symbolize"/>
