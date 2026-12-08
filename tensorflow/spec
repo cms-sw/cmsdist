@@ -17,15 +17,15 @@ Source: none
 
 %install
 mkdir %{i}/lib %{i}/xla-aot-runtime
-rm -rf tensorflow-%{realversion}
-wheel unpack ${%{tf_root}}/tensorflow-%{realversion}*-cp%{cms_python3_major_minor}-cp%{cms_python3_major_minor}-linux_%{_arch}.whl
-mv tensorflow-%{realversion}/tensorflow/include %{i}/include
+rm -rf wheel-unpacked
+wheel unpack --dest wheel-unpacked ${%{tf_root}}/tensorflow-%{realversion}*-cp%{cms_python3_major_minor}-cp%{cms_python3_major_minor}-linux_%{_arch}.whl
+mv wheel-unpacked/tensorflow-%{realversion}*/tensorflow/include %{i}/include
 for l in libtensorflow_cc.so  libtensorflow_framework.so ; do
-  mv tensorflow-%{realversion}/tensorflow/${l}.%{tf_major} %{i}/lib
+  mv wheel-unpacked/tensorflow-%{realversion}*/tensorflow/${l}.%{tf_major} %{i}/lib
   chmod 0755 %{i}/lib/${l}.%{tf_major}
   ln -s ${l}.%{tf_major} %{i}/lib/${l}
 done
-mv tensorflow-%{realversion}/tensorflow/xla_aot_runtime_src %{i}/xla-aot-runtime/src
+mv wheel-unpacked/tensorflow-%{realversion}*/tensorflow/xla_aot_runtime_src %{i}/xla-aot-runtime/src
 cp -r ${%{tf_root}}/lib-xla-runtime %{i}/xla-aot-runtime/lib
 
 %if %{enable_gpu}
