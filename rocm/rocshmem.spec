@@ -1,5 +1,6 @@
 ## INCLUDE rocm/flags
 ### RPM external rocshmem %{rocm_version_num}
+%define keep_archives true
 BuildRequires: rocm-cmake
 Requires: rocm-core rocm-llvm rocr-runtime rocm-hip
 Requires: openmpi rocm-comgr
