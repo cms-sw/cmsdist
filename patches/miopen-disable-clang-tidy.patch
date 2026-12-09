@@ -1,8 +1,8 @@
 diff --git a/projects/miopen/src/CMakeLists.txt b/projects/miopen/src/CMakeLists.txt
-index 5ebab8a..a896e67 100644
+index 589d80c..c389f36 100644
 --- a/projects/miopen/src/CMakeLists.txt
 +++ b/projects/miopen/src/CMakeLists.txt
-@@ -971,8 +971,6 @@ foreach(_miopen_target IN LISTS _MIOPEN_INSTALL_TARGETS)
+@@ -1001,8 +1001,6 @@ foreach(_miopen_target IN LISTS _MIOPEN_INSTALL_TARGETS)
      rocm_set_soversion(${_miopen_target} ${MIOpen_SOVERSION})
  endforeach()
  
