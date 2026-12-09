@@ -63,7 +63,9 @@ Requires: xpmem
   --with-dm \
   --with-rdmacm=$RDMA_CORE_ROOT \
   --without-knem \
+%ifnarch riscv64
   --with-bfd=$GCC_ROOT \
+%endif
   --with-xpmem=$XPMEM_ROOT \
   --without-ugni \
 %ifarch x86_64
