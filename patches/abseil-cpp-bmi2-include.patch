@@ -2,7 +2,9 @@ diff --git a/absl/container/internal/raw_hash_set.h b/absl/container/internal/ra
 --- a/absl/container/internal/raw_hash_set.h
 +++ b/absl/container/internal/raw_hash_set.h
 @@ -228,3 +228,3 @@
- #ifdef __BMI2__
+-#ifdef __BMI2__
 -#include <bmi2intrin.h>
-+#include <x86gprintrin.h>
- #endif  // __BMI2__
+-#endif  // __BMI2__
++#if defined(__i386__) || defined(__x86_64__)
++#include <immintrin.h>
++#endif
