@@ -4,7 +4,7 @@
 %define build_type opt
 %define pythonOnly no
 %define fetch_externals_file tensorflow-%{realversion}.txt
-%define tf_externals_python_version 314
+%define tf_externals_python_version %{cmsdist_major_version_python3}%{cmsdist_minor_version_python3}
 %define fetch_bazel_sources                                              \
   mkdir -p %{repo_cache}                                                 \
   bazel $(echo "$BAZEL_OPTS" | sed -e 's| build | fetch |') //tensorflow/tools/pip_package:wheel \
