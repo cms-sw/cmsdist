@@ -1,4 +1,4 @@
-### RPM external xtd c4bd9bf4f277bf8a094a300d17e5982edf3c313a
+### RPM external xtd 1c7b7f98eb9975dbdf06de4f0cf36142fbcbc501
 ## NOCOMPILER
 
 %define git_commit %{realversion}
