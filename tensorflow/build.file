@@ -4,7 +4,6 @@
 %define build_type opt
 %define pythonOnly no
 %define fetch_externals_file tensorflow-%{realversion}.txt
-%define tf_externals_python_version %{cmsdist_major_version_python3}%{cmsdist_minor_version_python3}
 %define fetch_bazel_sources                                              \
   mkdir -p %{repo_cache}                                                 \
   bazel $(echo "$BAZEL_OPTS" | sed -e 's| build | fetch |') //tensorflow/tools/pip_package:wheel \
@@ -40,7 +39,7 @@ BuildRequires: bazel java-env
 %endif
 
 Source0: git+https://github.com/%{github_user}/tensorflow.git?obj=%{branch}/%{tag}&export=tensorflow-%{realversion}&output=/tensorflow-%{realversion}.tgz
-Source99: https://cmsrep.cern.ch/download/tensorflow/%{realversion}-%{_arch}?cmsdist-generated=1&cmsdist-expanded-source=1&cp=%{tf_externals_python_version}&src_version=1&src=%{branch}/%{tag}&output=/%{fetch_externals_file}
+Source99: https://cmsrep.cern.ch/download/tensorflow/%{realversion}-%{_arch}?cmsdist-generated=1&cmsdist-expanded-source=1&cp=%{cmsdist_major_version_python3}%{cmsdist_minor_version_python3}&src_version=1&src=%{branch}/%{tag}&output=/%{fetch_externals_file}
 # Add a trailing unreachable statement after the fully-covered switch in
 # xla::cpu::EncodedBufferAllocationInfo::operator BufferAllocationInfo() so that
 # gcc does not fail the header with -Werror=return-type when it is included by
@@ -58,11 +57,6 @@ Patch0: patches/tensorflow-tf2xla-return-type
 %define majorversion %(echo %tfversion | cut -d . -f 1)
 
 %prep
-if [ "%{cms_python3_major_minor}" != "%{tf_externals_python_version}" ] ; then
-  echo "ERROR: Build python is %{cms_python3_major_minor} while the tensorflow externals source URL uses %{tf_externals_python_version}"
-  echo "       Please update tf_externals_python_version definition in tensorflow/build.file file to match %{cms_python3_major_minor}"
-  exit 1
-fi
 %setup -q -n tensorflow-%{realversion}
 %patch0 -p1
 sed -i -e 's|lib/python[^/]*/site-packages/|lib/python%{cms_python3_major_minor_version}/site-packages/|'  third_party/systemlibs/pybind11.BUILD
