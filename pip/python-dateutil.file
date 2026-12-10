@@ -1,1 +1,2 @@
-Requires: py3-six py3-setuptools-scm
+Requires: py3-six py3-tzdata
+BuildRequires: py3-hatchling py3-hatch-fancy-pypi-readme py3-hatch-vcs py3-setuptools-scm
