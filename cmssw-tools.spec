@@ -178,6 +178,7 @@ Requires: libunwind
 Requires: igprof
 Requires: heaptrack
 Requires: prmon
+Requires: sccache
 %endif
 %{!?without_openloops:Requires: openloops}
 %endif
