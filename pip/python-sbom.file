@@ -1,0 +1,1 @@
+BuildRequires: py3-hatchling py3-hatch-fancy-pypi-readme py3-hatch-vcs py3-packageurl-python py3-installer py3-zipremove

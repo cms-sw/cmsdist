@@ -1,2 +1,2 @@
-BuildRequires: py3-hatchling
+BuildRequires: py3-hatchling py3-hatch-fancy-pypi-readme py3-python-sbom
 Requires: py3-filelock py3-platformdirs
