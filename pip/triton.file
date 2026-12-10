@@ -1,5 +1,5 @@
 %define source0 https://github.com/triton-lang/triton/releases/download/v%{realversion}/triton-%{realversion}.tar.gz
-BuildRequires: py3-pybind11 ninja
+BuildRequires: py3-pybind11 ninja py3-nanobind
 Requires: json zlib zstd libxml2
 %{!?without_cuda:Requires: cuda}
 
