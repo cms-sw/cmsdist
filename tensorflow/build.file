@@ -39,7 +39,7 @@ BuildRequires: bazel java-env
 %endif
 
 Source0: git+https://github.com/%{github_user}/tensorflow.git?obj=%{branch}/%{tag}&export=tensorflow-%{realversion}&output=/tensorflow-%{realversion}.tgz
-Source99: https://cmsrep.cern.ch/download/tensorflow/%{realversion}-%{_arch}?cmsdist-generated=1&cmsdist-expanded-source=1&cp=%{cmsdist_major_version_python3}%{cmsdist_minor_version_python3}&src_version=1&src=%{branch}/%{tag}&output=/%{fetch_externals_file}
+Source99: https://cmsrep.cern.ch/download/tensorflow/%{realversion}-%{_arch}?cmsdist-generated=1&cmsdist-expanded-source=1&cp=3%{cmsdist_minor_version_python3}&src_version=1&src=%{branch}/%{tag}&output=/%{fetch_externals_file}
 # Add a trailing unreachable statement after the fully-covered switch in
 # xla::cpu::EncodedBufferAllocationInfo::operator BufferAllocationInfo() so that
 # gcc does not fail the header with -Werror=return-type when it is included by
