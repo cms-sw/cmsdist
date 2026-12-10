@@ -1,5 +1,5 @@
 # Common settings 
-%define branch      cms/v%{realversion}
+%define branch      cms/v%{realversion}-llvm-tf
 %define github_user cms-externals
 %define build_type opt
 %define pythonOnly no
@@ -18,7 +18,7 @@
   fi
 
 ##Tensorflow Common build files
-BuildRequires: bazel java-env
+BuildRequires: bazel java-env llvm-tf
 #Keep all requires in separate file, so that can be included in py-tensorflow too
 ## INCLUDE cpp-standard
 ## INCLUDE tensorflow/tensorflow-requires
@@ -65,6 +65,8 @@ sed -i -e 's|lib/python[^/]*/site-packages/|lib/python%{cms_python3_major_minor_
 
 export PYTHON_BIN_PATH="$(which python3)"
 export USE_DEFAULT_PYTHON_LIB_PATH=1
+# Reuse the LLVM/MLIR archives built from the matching TensorFlow LLVM overlay.
+export LLVM_TF_ROOT=${LLVM_TF_ROOT:?llvm-tf build dependency is required}
 export GCC_HOST_COMPILER_PATH="$(which gcc)"
 # TF 2.21's XLA CPU codegen intrinsics (xla/codegen/intrinsic/cpp, cc_to_llvm_ir)
 # compile C++ to LLVM IR with clang-only flags (-emit-llvm, -fno-sanitize=all, ...),
@@ -74,48 +76,18 @@ export TF_NEED_CLANG=1
 export CLANG_COMPILER_PATH="${LLVM_ROOT}/bin/clang"
 export CC_OPT_FLAGS="-Wno-sign-compare"
 
-BAZEL_OPTS="--batch --output_user_root ../build"
-# For Java17+
-if [ $(${JAVA_HOME}/bin/java -version 2>&1 | grep -E -i 'openjdk version "[1-9]' | sed -E 's|.* "([0-9]+)[.].*|\1|') -ge 17 ] ; then
-BAZEL_OPTS="$BAZEL_OPTS --host_jvm_args=--add-opens=java.base/java.nio=ALL-UNNAMED"
-BAZEL_OPTS="$BAZEL_OPTS --host_jvm_args=--add-opens=java.base/java.lang=ALL-UNNAMED"
-fi
-
-DISTINCT_HOST_CONFIG="false"
-BAZEL_OPTS="$BAZEL_OPTS build -s --verbose_failures"
-
-%if "%{selected_microarch}"
-BAZEL_OPTS="$BAZEL_OPTS --copt=%{selected_microarch}"
-%if "%{selected_microarch}" != "%{default_microarch}"
-DISTINCT_HOST_CONFIG="true"
-%endif
-BAZEL_OPTS="$BAZEL_OPTS --copt=-DEIGEN_USE_AVX512_GEMM_KERNELS=0"
-%endif
-BAZEL_OPTS="$BAZEL_OPTS"
-%if "%{?arch_build_flags}"
-BAZEL_OPTS="$BAZEL_OPTS $(echo %{arch_build_flags} | tr ' ' '\n' | grep -v '^$' | sed -e 's|^|--copt=|' | tr '\n' ' ')"
-%endif
-BAZEL_OPTS="$BAZEL_OPTS --config=%{build_type} --cxxopt=-std=c++%{cms_cxx_standard} --host_cxxopt=-std=c++%{cms_cxx_standard} --jobs %{compiling_processes}"
+%define tf_bazel_vectorization 1
+## INCLUDE tensorflow/bazel-opts
 %if "%{selected_microarch_name}" == "x86-64-v2"
 # Clang 23's v2 unaligned-load tuning causes runaway SelectionDAG combining in
 # this AVX-512 kernel. Keep the v2 ISA and -O2, but use generic tuning for it.
 BAZEL_OPTS="$BAZEL_OPTS --per_file_copt=external/XNNPACK/ynnpack/kernels/unary/x86_avx512[.]cc@-mtune=generic"
 BAZEL_OPTS="$BAZEL_OPTS --host_per_file_copt=external/XNNPACK/ynnpack/kernels/unary/x86_avx512[.]cc@-mtune=generic"
 %endif
-BAZEL_OPTS="$BAZEL_OPTS --config=nogcp --config=nonccl"
-# Use release versions for the wheel and tf.__version__, as expected by CMS AOT tools.
-BAZEL_OPTS="$BAZEL_OPTS --repo_env=ML_WHEEL_TYPE=release"
 # On Linux, XLA always compiles numa_hwloc.cc (//xla/tsl:with_numa_support = match_any
 # linux_any), but the CMS hwloc system BUILD only links -lhwloc under
 # --define=with_numa_support=true. Without it the hwloc symbols are undefined at link.
 BAZEL_OPTS="$BAZEL_OPTS --define=with_numa_support=true"
-# TF 2.21 defaults to the hermetic clang toolchain (rules_ml_toolchain / llvm18).
-# The 'clang_local' config disables hermetic cc and toolchain resolution, falling
-# back to @local_config_cc, which ./configure populates from the CMS clang
-# (TF_NEED_CLANG=1 + CLANG_COMPILER_PATH set above). Clang is required because
-# XLA's cc_to_llvm_ir intrinsics emit LLVM IR; it uses libstdc++ so the result
-# is ABI-compatible with the gcc13-built rest of CMSSW.
-BAZEL_OPTS="$BAZEL_OPTS --config=clang_local"
 # oneDNN 3.7.3 bundles fmt 11.0.2 whose consteval format-string checks clang 21
 # rejects under C++20. oneDNN is a C++17 codebase, so build just its files with
 # -std=c++17 (per_file_copt is applied after the global --cxxopt=-std=c++20, so it
@@ -133,14 +105,12 @@ BAZEL_OPTS="$BAZEL_OPTS --host_per_file_copt=external/jpegxl/.*,external/com_goo
 # nor any other external lib -- falling back to the older system /lib64. Forward the full
 # CMS ${LD_LIBRARY_PATH} into the action environment so tool executions resolve all their
 # runtime deps at build time. Supplied per-build, baked into NO artifact -> relocatable.
-BAZEL_OPTS="$BAZEL_OPTS --host_action_env=LD_LIBRARY_PATH=${LD_LIBRARY_PATH} --action_env=LD_LIBRARY_PATH=${LD_LIBRARY_PATH}"
 %if "%{enable_tf_mkldnn}" == "0"
 BAZEL_OPTS="$BAZEL_OPTS --define=zendnn=true --define=build_with_mkl_dnn_only=false --define=build_with_mkl=false --define=enable_mkl=false --define=tensorflow_mkldnn_contraction_kernel=0 --define=build_with_mkl_opensource=false"
 %endif
 %ifarch ppc64le
 BAZEL_OPTS="$BAZEL_OPTS --define tflite_with_xnnpack=false"
 %endif
-BAZEL_OPTS="$BAZEL_OPTS --repository_cache=%{repo_cache}"
 
 %if %{enable_gpu}
 export GCC_HOST_COMPILER_PREFIX=${GCC_ROOT}/bin
