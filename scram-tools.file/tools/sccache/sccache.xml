@@ -1,0 +1,6 @@
+<tool revision="1">
+  <info url="https://github.com/mozilla/sccache"/>
+  <client>
+    <environment name="BINDIR" default="$TOOL_BASE/bin"/>
+  </client>
+</tool>
