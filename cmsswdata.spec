@@ -5,6 +5,7 @@ Source: none
 %define BaseTool %(echo %n | tr '[a-z-]' '[A-Z_]')
 
 Requires: data-CondTools-SiPhase2Tracker
+Requires: data-RecoTICL-Inference
 Requires: data-RecoMuon-L3TrackFinder
 Requires: data-PhysicsTools-ONNXRuntimeAlpakaTest
 Requires: data-RecoLocalTracker-SiPixelRecHits
