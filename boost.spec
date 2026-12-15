@@ -35,6 +35,9 @@ PYTHONV3=$(echo $PYTHON3_VERSION | cut -f1,2 -d.)
 echo "using mpi ;" >> user-config.jam
 echo "using python : ${PYTHONV3} : ${PYTHON3_ROOT}/bin/python3 : ${PYTHON3_ROOT}/include/python${PYTHONV3} : ${PYTHON3_ROOT}/lib ;" >> user-config.jam
 
+# enable boost::iostreams Zstandard support
+echo "using zstd : : <include>${ZSTD_ROOT}/include <search>${ZSTD_ROOT}/lib <name>zstd ;" >> user-config.jam
+
 b2 -q \
    -d2 \
    define=BOOST_FILESYSTEM_DISABLE_STATX \
