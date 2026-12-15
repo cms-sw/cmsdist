@@ -1,12 +1,16 @@
 # Common settings 
-%define branch      cms/v%{realversion}
-%define github_user cms-externals
+BuildRequires: bazel java-env llvm
 %define build_type opt
-%define pythonOnly no
-%define fetch_externals_file tensorflow-%{realversion}.txt
+
+## INCLUDE cpp-standard
+## INCLUDE compilation_flags
+## INCLUDE microarch_flags
+## INCLUDE system_microarch
+
+%define fetch_externals_file %{tf_repo_cache_prefix}-%{realversion}.txt
 %define fetch_bazel_sources                                              \
   mkdir -p %{repo_cache}                                                 \
-  bazel $(echo "$BAZEL_OPTS" | sed -e 's| build | fetch |') //tensorflow/tools/pip_package:wheel \
+  bazel $(echo "$BAZEL_OPTS" | sed -e 's| build | fetch |') %{build_targets} \
   find %{repo_cache} -name '*' -type f | sed 's|^%{cmsroot}/||' | sort > %{_builddir}/%{fetch_externals_file} \
   if [ -e "%{SOURCE99}" ] ; then                                         \
     if ! diff -u %{SOURCE99} %{_builddir}/%{fetch_externals_file} ; then \
@@ -16,14 +20,6 @@
       exit 1                                                             \
     fi                                                                   \
   fi
-
-##Tensorflow Common build files
-BuildRequires: bazel java-env
-#Keep all requires in separate file, so that can be included in py-tensorflow too
-## INCLUDE cpp-standard
-## INCLUDE tensorflow/tensorflow-requires
-## INCLUDE compilation_flags
-## INCLUDE microarch_flags
 
 #Set tensorflow_mkldnn_contraction_kernel option
 #https://github.com/tensorflow/tensorflow/blob/v2.12.1/tensorflow/core/kernels/BUILD#L79-L89
@@ -46,15 +42,7 @@ Source99: https://cmsrep.cern.ch/download/tensorflow/%{realversion}-%{_arch}?cms
 # downstream CMSSW code (e.g. PhysicsTools/TensorFlowAOT).
 Patch0: patches/tensorflow-tf2xla-return-type
 
-%define repo_cache %{cmsroot}/tensorflow-repository_cache
-%if "%{?build_type:set}" != "set"
-%define build_type opt
-%endif
-%if "%{?tfversion:set}" != "set"
-%define tfversion %{realversion}
-%endif
-
-%define majorversion %(echo %tfversion | cut -d . -f 1)
+%define repo_cache %{cmsroot}/%{tf_repo_cache_prefix}-repository_cache
 
 %prep
 %setup -q -n tensorflow-%{realversion}
@@ -81,17 +69,17 @@ BAZEL_OPTS="$BAZEL_OPTS --host_jvm_args=--add-opens=java.base/java.nio=ALL-UNNAM
 BAZEL_OPTS="$BAZEL_OPTS --host_jvm_args=--add-opens=java.base/java.lang=ALL-UNNAMED"
 fi
 
-DISTINCT_HOST_CONFIG="false"
 BAZEL_OPTS="$BAZEL_OPTS build -s --verbose_failures"
-
+BAZEL_OPTS="$BAZEL_OPTS --copt=-DEIGEN_USE_AVX512_GEMM_KERNELS=0"
+%if "%{n}" == "tensorflow-llvm"
+BAZEL_OPTS="$BAZEL_OPTS --copt=%{system_microarch} --@llvm-project//llvm:pfm=disable"
+%else
+# Reuse the LLVM/MLIR archives built from the matching TensorFlow LLVM overlay.
+export LLVM_TF_ROOT=${TENSORFLOW_LLVM_ROOT:?tensorflow-llvm build dependency is required}
 %if "%{selected_microarch}"
 BAZEL_OPTS="$BAZEL_OPTS --copt=%{selected_microarch}"
-%if "%{selected_microarch}" != "%{default_microarch}"
-DISTINCT_HOST_CONFIG="true"
 %endif
-BAZEL_OPTS="$BAZEL_OPTS --copt=-DEIGEN_USE_AVX512_GEMM_KERNELS=0"
 %endif
-BAZEL_OPTS="$BAZEL_OPTS"
 %if "%{?arch_build_flags}"
 BAZEL_OPTS="$BAZEL_OPTS $(echo %{arch_build_flags} | tr ' ' '\n' | grep -v '^$' | sed -e 's|^|--copt=|' | tr '\n' ' ')"
 %endif
@@ -177,12 +165,12 @@ export TF_PYTHON_VERSION=%{cms_python3_major_minor_version}
 export TEST_TMPDIR=%{_builddir}/build
 export TF_CMS_EXTERNALS="%{_builddir}/cms_externals.txt"
 
+%if "%{n}" != "tensorflow-llvm"
 echo "png:${LIBPNG_ROOT}"                   >  ${TF_CMS_EXTERNALS}
 echo "libjpeg_turbo:${LIBJPEG_TURBO_ROOT}"  >> ${TF_CMS_EXTERNALS}
 echo "zlib:${ZLIB_ROOT}"                    >> ${TF_CMS_EXTERNALS}
 echo "eigen_archive:${EIGEN_ROOT}"          >> ${TF_CMS_EXTERNALS}
 echo "curl:${CURL_ROOT}"                    >> ${TF_CMS_EXTERNALS}
-#echo "com_google_protobuf:${PROTOBUF_ROOT}" >> ${TF_CMS_EXTERNALS}
 echo "com_github_grpc_grpc:${GRPC_ROOT}"    >> ${TF_CMS_EXTERNALS}
 echo "gif:${GIFLIB_ROOT}"                   >> ${TF_CMS_EXTERNALS}
 echo "hwloc:${HWLOC_ROOT}"                  >> ${TF_CMS_EXTERNALS}
@@ -193,10 +181,13 @@ echo "pybind11:${PY3_PYBIND11_ROOT}"        >> ${TF_CMS_EXTERNALS}
 echo "absl_py:${PY3_ABSL_PY_ROOT}"          >> ${TF_CMS_EXTERNALS}
 echo "pasta:"                               >> ${TF_CMS_EXTERNALS}
 echo "boringssl:"                           >> ${TF_CMS_EXTERNALS}
-
 export TF_SYSTEM_LIBS=$(cat ${TF_CMS_EXTERNALS} | sed 's|:.*||' | tr "\n" "," | sed 's|,*$||')
 
 echo "pypi_numpy:${PY3_NUMPY_ROOT}"         >> ${TF_CMS_EXTERNALS}
+%else
+echo "zlib:${ZLIB_ROOT}" > ${TF_CMS_EXTERNALS}
+export TF_SYSTEM_LIBS=$(cat ${TF_CMS_EXTERNALS} | sed 's|:.*||' | tr "\n" "," | sed 's|,*$||')
+%endif
 
 #Create local repos for pypi_* packages required by TF
 tf_requirement=requirements_lock_%{cms_python3_major_version}_%{cms_python3_minor_version}.txt
@@ -241,15 +232,55 @@ export PYTHONPATH=$PYTHON3PATH
 # Check fetch and compare with already cached sources
 %fetch_bazel_sources
 
+%if "%{n}" != "tensorflow-llvm"
 # build numpy first to fix the pypi_numpy repo
 bazel $BAZEL_OPTS //third_party/py/numpy
 build_dir=$(readlink bazel-out | sed 's|/execroot/org_tensorflow/bazel-out$||')
 ln -s ${PYTHON3_LIB_SITE_PACKAGES} ${build_dir}/external/pypi_numpy/site-packages
+%endif
 
 # build tensorflow python targets
-bazel $BAZEL_OPTS //tensorflow/tools/pip_package:wheel
+bazel $BAZEL_OPTS %{build_targets}
 
 %install
+
+%if "%{n}" == "tensorflow-llvm"
+#### Installation for LLVM from TF ####
+build_dir=$(readlink bazel-out | sed 's|/execroot/org_tensorflow/bazel-out$||')
+llvm_repo=${build_dir}/external/llvm-project
+for project in llvm mlir; do
+  mkdir -p %{i}/include %{i}/lib/${project} %{i}/bin
+  cp -rL ${llvm_repo}/${project}/include/. %{i}/include/
+  cp -rL bazel-bin/external/llvm-project/${project}/include/. %{i}/include/
+  # XLA's SPIR-V backend also includes LLVM target-private headers.
+  mkdir -p %{i}/include/${project}/lib
+  for headers in ${llvm_repo}/${project}/lib bazel-bin/external/llvm-project/${project}/lib; do
+    if [ -d "${headers}" ]; then
+      (cd "${headers}"; find . -type f \( -name '*.h' -o -name '*.inc' -o -name '*.def' -o -name '*.td' \) \
+        -exec cp --parents -p '{}' %{i}/include/${project}/lib/ \;)
+    fi
+  done
+  # Keep archive names in separate namespaces, matching the Bazel packages.
+  find bazel-bin/external/llvm-project/${project} -maxdepth 1 -type f \
+    \( -name 'lib*.a' -o -name 'lib*.lo' \) -exec cp -p '{}' %{i}/lib/${project}/ \;
+  find bazel-bin/external/llvm-project/${project} -maxdepth 1 -type f \
+    -executable ! -name '*.so*' ! -name '*.a' ! -name '*.o' -exec sh -ec '
+      destination=$1
+      shift
+      for binary do
+        if [ "$(head -c 4 "$binary")" = "$(printf "\177ELF")" ]; then
+          install -m 0755 "$binary" "$destination"
+        fi
+      done
+    ' sh %{i}/bin/ '{}' +
+done
+test -s %{i}/lib/llvm/libSupport.a
+test -s %{i}/lib/mlir/libIR.a
+test -x %{i}/bin/llvm-tblgen
+test -x %{i}/bin/mlir-tblgen
+python3 third_party/cms/llvm_prebuilt.py export %{i} ${llvm_repo}
+%else
+####  Installation for tensorflow ###
 %ifarch x86_64
 %define bazel_dir k8-%{build_type}
 %else
@@ -265,3 +296,4 @@ find bazel-out/%{bazel_dir}/bin -path '*/external/ducc/libfft*.pic.a'           
 for lib in libfft.pic.a libfft_wrapper.pic.a ; do
   test -e %{i}/lib-xla-runtime/${lib}
 done
+%endif
