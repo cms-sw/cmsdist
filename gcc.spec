@@ -11,12 +11,13 @@ BuildRequires: gcc-prerequisites
 
 %define moduleName %{n}-%{realversion}
 Source0: git+https://github.com/gcc-mirror/%{n}.git?obj=%{gccBranch}/%{gccTag}&export=%{moduleName}&output=/%{n}-%{realversion}-%{gccTag}.tgz
+Patch0: patches/gcc-16-array-bound
 
 %define keep_archives true
 
 %prep
-
 %setup -T -b 0 -n %{moduleName}
+%patch0 -p1
 
 # Filter out private stuff from RPM requires headers.
 cat << \EOF > %{name}-req

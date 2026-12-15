@@ -1,0 +1,20 @@
+diff --git a/libstdc++-v3/include/bits/shared_ptr_base.h b/libstdc++-v3/include/bits/shared_ptr_base.h
+index f53dc48..8c7818a 100644
+--- a/libstdc++-v3/include/bits/shared_ptr_base.h
++++ b/libstdc++-v3/include/bits/shared_ptr_base.h
+@@ -681,7 +681,6 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
+       {
+ 	allocator_traits<_Alloc>::destroy(_M_impl._M_alloc(), _M_ptr());
+       }
+-#pragma GCC diagnostic pop
+ 
+       // Override because the allocator needs to know the dynamic type
+       virtual void
+@@ -691,6 +690,7 @@ _GLIBCXX_BEGIN_NAMESPACE_VERSION
+ 	__allocated_ptr<__allocator_type> __guard_ptr{ __a, this };
+ 	this->~_Sp_counted_ptr_inplace();
+       }
++#pragma GCC diagnostic pop
+ 
+     private:
+       friend class __shared_count<_Lp>; // To be able to call _M_ptr().
