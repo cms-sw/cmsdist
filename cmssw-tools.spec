@@ -105,6 +105,7 @@ Requires: dd4hep
 %{!?without_valgrind:Requires: valgrind}
 Requires: cmsswdata
 Requires: zstd
+Requires: openzl
 Requires: hls
 Requires: opencv
 Requires: grpc
