@@ -5,3 +5,4 @@ Requires: python3 zlib zstd
 %define tf_repo_cache_prefix %{n}
 # tensorflow/build queries the wheel graph and builds its LLVM/MLIR target list.
 ## INCLUDE tensorflow/build
+## INCLUDE tensorflow/install
