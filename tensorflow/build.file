@@ -41,7 +41,9 @@ Source0: git+https://github.com/%{github_user}/tensorflow.git?obj=%{branch}/%{ta
 %else
 %define tf_sources_revision 1
 %endif
+%if "%{n}" != "xla-tf"
 Source99: https://cmsrep.cern.ch/download/tensorflow/%{realversion}-%{_arch}?cmsdist-generated=1&cmsdist-expanded-source=1&cp=3%{cmsdist_minor_version_python3}&src_version=%{tf_sources_revision}&src=%{branch}/%{tag}&output=/%{fetch_externals_file}
+%endif
 # Add a trailing unreachable statement after the fully-covered switch in
 # xla::cpu::EncodedBufferAllocationInfo::operator BufferAllocationInfo() so that
 # gcc does not fail the header with -Werror=return-type when it is included by
@@ -83,7 +85,11 @@ BAZEL_OPTS="$BAZEL_OPTS --copt=%{system_microarch} --@llvm-project//llvm:pfm=dis
 %else
 # Reuse the LLVM/MLIR archives built from the matching TensorFlow LLVM overlay.
 export LLVM_TF_ROOT=${TENSORFLOW_LLVM_ROOT:?tensorflow-llvm build dependency is required}
+%if "%{n}" != "xla-tf"
 export XLA_TF_ROOT=${XLA_TF_ROOT:?xla-tf build dependency is required}
+%else
+BAZEL_OPTS="$BAZEL_OPTS --@llvm-project//llvm:pfm=disable"
+%endif
 %if "%{selected_microarch}"
 BAZEL_OPTS="$BAZEL_OPTS --copt=%{selected_microarch}"
 %endif
@@ -173,6 +179,20 @@ export TF_PYTHON_VERSION=%{cms_python3_major_minor_version}
 export TEST_TMPDIR=%{_builddir}/build
 export TF_CMS_EXTERNALS="%{_builddir}/cms_externals.txt"
 
+%if "%{n}" == "xla-tf"
+echo "zlib:${ZLIB_ROOT}" > ${TF_CMS_EXTERNALS}
+echo "eigen_archive:${EIGEN_ROOT}" >> ${TF_CMS_EXTERNALS}
+echo "hwloc:${HWLOC_ROOT}" >> ${TF_CMS_EXTERNALS}
+echo "org_sqlite:${SQLITE_ROOT}" >> ${TF_CMS_EXTERNALS}
+echo "com_github_grpc_grpc:${GRPC_ROOT}" >> ${TF_CMS_EXTERNALS}
+echo "pybind11:${PY3_PYBIND11_ROOT}" >> ${TF_CMS_EXTERNALS}
+echo "flatbuffers:${FLATBUFFERS_ROOT}" >> ${TF_CMS_EXTERNALS}
+echo "curl:${CURL_ROOT}" >> ${TF_CMS_EXTERNALS}
+echo "boringssl:" >> ${TF_CMS_EXTERNALS}
+export TF_SYSTEM_LIBS=zlib,eigen_archive,hwloc,org_sqlite,com_github_grpc_grpc,pybind11,flatbuffers,curl,boringssl
+test -x "${GRPC_ROOT}/bin/grpc_cpp_plugin"
+export PATH="${GRPC_ROOT}/bin:${PATH}"
+%else
 %if "%{n}" != "tensorflow-llvm"
 echo "png:${LIBPNG_ROOT}"                   >  ${TF_CMS_EXTERNALS}
 echo "libjpeg_turbo:${LIBJPEG_TURBO_ROOT}"  >> ${TF_CMS_EXTERNALS}
@@ -197,6 +217,9 @@ echo "zlib:${ZLIB_ROOT}" > ${TF_CMS_EXTERNALS}
 export TF_SYSTEM_LIBS=$(cat ${TF_CMS_EXTERNALS} | sed 's|:.*||' | tr "\n" "," | sed 's|,*$||')
 %endif
 
+%endif
+
+%if "%{n}" != "xla-tf"
 #Create local repos for pypi_* packages required by TF
 tf_requirement=requirements_lock_%{cms_python3_major_version}_%{cms_python3_minor_version}.txt
 for name in $( grep '^[a-zA-Z].*==' ${tf_requirement} | sed 's| *==.*||;s|-|_|g') ; do
@@ -227,6 +250,8 @@ find . \( -name BUILD -o -name BUILD.bazel -o -name '*.bzl' -o -name '*.BUILD' \
 grep -q '"//conditions:default": \["-ldl"\],' tensorflow/core/lib/gif/BUILD
 sed -i -e 's|"//conditions:default": \["-ldl"\],|"//conditions:default": ["-ldl", "-Lexternal/gif/lib", "-lgif"],|' tensorflow/core/lib/gif/BUILD
 
+%endif
+
 # clear the build dir and configure
 if [ -d ../build ] ; then
   chmod -R u+w  ../build
@@ -247,13 +272,24 @@ bazel $(echo "$BAZEL_OPTS" | sed -e 's| build | cquery |') \
 test -s "$tf_llvm_targets"
 tf_build_targets=$(tr '\n' ' ' < "$tf_llvm_targets")
 %else
+%if "%{n}" == "xla-tf"
+xla_tf_targets=%{_builddir}/xla-tf-targets.txt
+bazel $(echo "$BAZEL_OPTS" | sed -e 's| build | cquery |') \
+  'filter("^@+(xla//xla|tsl//tsl)(:|/)", deps(//tensorflow/tools/pip_package:wheel))' \
+  --output=label | cut -d' ' -f1 | grep -E '^@+(xla//xla|tsl//tsl)(:|/)' | sort -u > "$xla_tf_targets"
+test -s "$xla_tf_targets"
+tf_build_targets=$(tr '\n' ' ' < "$xla_tf_targets")
+%else
 tf_build_targets="%{build_targets}"
+%endif
 %endif
 
 # Check fetch and compare with already cached sources
+%if "%{n}" != "xla-tf"
 %fetch_bazel_sources
+%endif
 
-%if "%{n}" != "tensorflow-llvm"
+%if "%{n}" != "tensorflow-llvm" && "%{n}" != "xla-tf"
 # build numpy first to fix the pypi_numpy repo
 bazel $BAZEL_OPTS //third_party/py/numpy
 build_dir=$(readlink bazel-out | sed 's|/execroot/org_tensorflow/bazel-out$||')
@@ -301,6 +337,9 @@ test -x %{i}/bin/llvm-tblgen
 test -x %{i}/bin/mlir-tblgen
 python3 third_party/cms/llvm_prebuilt.py export %{i} ${llvm_repo}
 %else
+%if "%{n}" == "xla-tf"
+## INCLUDE tensorflow/xla-install
+%else
 ####  Installation for tensorflow ###
 %ifarch x86_64
 %define bazel_dir k8-%{build_type}
@@ -317,4 +356,6 @@ find bazel-out/%{bazel_dir}/bin -path '*/external/ducc/libfft*.pic.a'           
 for lib in libfft.pic.a libfft_wrapper.pic.a ; do
   test -e %{i}/lib-xla-runtime/${lib}
 done
+%endif
+
 %endif

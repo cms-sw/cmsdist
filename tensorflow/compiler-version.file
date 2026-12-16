@@ -1,4 +1,0 @@
-# Pin the LLVM/MLIR and XLA producer packages to the same TensorFlow source.
-# This pin is independent of TensorFlow-only wheel recipe changes.
-%define tf_version  2.22.0
-%define tag         98e46b17ea9241eedc5d87204175e5cac956cffc
