@@ -1,0 +1,16 @@
+####  Installation for tensorflow ###
+%ifarch x86_64
+%define bazel_dir k8-%{build_type}
+%else
+%define bazel_dir %{_arch}-%{build_type}
+%endif
+
+mkdir %{i}/lib-xla-runtime
+find bazel-out/%{bazel_dir}/bin -path '*/pip_package/wheel_house/tensorflow-%{realversion}*.whl' | xargs --no-run-if-empty -i cp '{}' %{i}/
+find bazel-out/%{bazel_dir}/bin -path '*/external/ducc/libfft*.pic.a'             | xargs --no-run-if-empty -i cp '{}' %{i}/lib-xla-runtime
+# TF 2.21 dropped nsync and the standalone TSL mutex lib in favour of abseil
+# synchronisation, so libmutex.pic.a / libnsync_cpp.pic.a no longer exist (and
+# local_tsl was renamed to tsl). Only the ducc FFT runtime libs remain here.
+for lib in libfft.pic.a libfft_wrapper.pic.a ; do
+  test -e %{i}/lib-xla-runtime/${lib}
+done
