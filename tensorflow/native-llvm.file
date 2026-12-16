@@ -1,0 +1,23 @@
+# XLA's embed_bitcode tool unconditionally requires AArch64CodeGen even on
+# x86_64. Retain the two supported CPU backends in producer and consumers.
+%ifarch x86_64
+tf_llvm_backend=X86
+%else
+%ifarch aarch64
+tf_llvm_backend=AArch64
+%else
+echo "Unsupported TensorFlow LLVM architecture: %{_arch}"
+exit 1
+%endif
+%endif
+python3 - "$tf_llvm_backend" <<'PY'
+import pathlib
+import re
+import sys
+path = pathlib.Path('third_party/xla/third_party/llvm/setup.bzl')
+text = path.read_text()
+text, count = re.subn(r'_LLVM_TARGETS = \[[\s\S]*?\]', '_LLVM_TARGETS = ["X86", "AArch64"]', text, count=1)
+if count != 1:
+    raise SystemExit('Cannot locate LLVM backend selection')
+path.write_text(text)
+PY

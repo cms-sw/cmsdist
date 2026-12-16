@@ -10,7 +10,7 @@ BuildRequires: bazel java-env llvm
 %define fetch_externals_file %{tf_repo_cache_prefix}-%{realversion}.txt
 %define fetch_bazel_sources                                              \
   mkdir -p %{repo_cache}                                                 \
-  bazel $(echo "$BAZEL_OPTS" | sed -e 's| build | fetch |') %{build_targets} \
+  bazel $(echo "$BAZEL_OPTS" | sed -e 's| build | fetch |') $tf_build_targets \
   find %{repo_cache} -name '*' -type f | sed 's|^%{cmsroot}/||' | sort > %{_builddir}/%{fetch_externals_file} \
   if [ -e "%{SOURCE99}" ] ; then                                         \
     if ! diff -u %{SOURCE99} %{_builddir}/%{fetch_externals_file} ; then \
@@ -35,7 +35,13 @@ BuildRequires: bazel java-env llvm
 %endif
 
 Source0: git+https://github.com/%{github_user}/tensorflow.git?obj=%{branch}/%{tag}&export=tensorflow-%{realversion}&output=/tensorflow-%{realversion}.tgz
-Source99: https://cmsrep.cern.ch/download/tensorflow/%{realversion}-%{_arch}?cmsdist-generated=1&cmsdist-expanded-source=1&cp=3%{cmsdist_minor_version_python3}&src_version=1&src=%{branch}/%{tag}&output=/%{fetch_externals_file}
+%if "%{n}" == "tensorflow-llvm"
+# The wheel dependency query fetches a different source set from LLVM :all.
+%define tf_sources_revision 2
+%else
+%define tf_sources_revision 1
+%endif
+Source99: https://cmsrep.cern.ch/download/tensorflow/%{realversion}-%{_arch}?cmsdist-generated=1&cmsdist-expanded-source=1&cp=3%{cmsdist_minor_version_python3}&src_version=%{tf_sources_revision}&src=%{branch}/%{tag}&output=/%{fetch_externals_file}
 # Add a trailing unreachable statement after the fully-covered switch in
 # xla::cpu::EncodedBufferAllocationInfo::operator BufferAllocationInfo() so that
 # gcc does not fail the header with -Werror=return-type when it is included by
@@ -47,6 +53,7 @@ Patch0: patches/tensorflow-tf2xla-return-type
 %prep
 %setup -q -n tensorflow-%{realversion}
 %patch0 -p1
+## INCLUDE tensorflow/native-llvm
 sed -i -e 's|lib/python[^/]*/site-packages/|lib/python%{cms_python3_major_minor_version}/site-packages/|'  third_party/systemlibs/pybind11.BUILD
 
 %build
@@ -76,6 +83,7 @@ BAZEL_OPTS="$BAZEL_OPTS --copt=%{system_microarch} --@llvm-project//llvm:pfm=dis
 %else
 # Reuse the LLVM/MLIR archives built from the matching TensorFlow LLVM overlay.
 export LLVM_TF_ROOT=${TENSORFLOW_LLVM_ROOT:?tensorflow-llvm build dependency is required}
+export XLA_TF_ROOT=${XLA_TF_ROOT:?xla-tf build dependency is required}
 %if "%{selected_microarch}"
 BAZEL_OPTS="$BAZEL_OPTS --copt=%{selected_microarch}"
 %endif
@@ -229,6 +237,19 @@ export PYTHONPATH=$PYTHON3PATH
 
 ./configure
 
+# Build only the LLVM and MLIR targets reached by the configured TensorFlow
+# wheel graph. Keep the resolved target list for both fetch and build phases.
+%if "%{n}" == "tensorflow-llvm"
+tf_llvm_targets=%{_builddir}/tensorflow-llvm-targets.txt
+bazel $(echo "$BAZEL_OPTS" | sed -e 's| build | cquery |') \
+  'filter("^@+llvm-project//(llvm|mlir)(:|/)", deps(//tensorflow/tools/pip_package:wheel))' \
+  --output=label | cut -d' ' -f1 | grep -E '^@+llvm-project//(llvm|mlir)(:|/)' | sort -u > "$tf_llvm_targets"
+test -s "$tf_llvm_targets"
+tf_build_targets=$(tr '\n' ' ' < "$tf_llvm_targets")
+%else
+tf_build_targets="%{build_targets}"
+%endif
+
 # Check fetch and compare with already cached sources
 %fetch_bazel_sources
 
@@ -240,7 +261,7 @@ ln -s ${PYTHON3_LIB_SITE_PACKAGES} ${build_dir}/external/pypi_numpy/site-package
 %endif
 
 # build tensorflow python targets
-bazel $BAZEL_OPTS %{build_targets}
+bazel $BAZEL_OPTS $tf_build_targets
 
 %install
 
