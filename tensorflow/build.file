@@ -7,7 +7,7 @@
 %define fetch_bazel_sources                                              \
   mkdir -p %{repo_cache}                                                 \
   bazel $(echo "$BAZEL_OPTS" | sed -e 's| build | fetch |') //tensorflow/tools/pip_package:wheel \
-  find %{repo_cache} -name '*' -type f | sed 's|^%{cmsroot}/||' | sort > %{_builddir}/%{fetch_externals_file} \
+  find %{repo_cache} -name '*' -type f -follow | sed 's|^%{cmsroot}/||' | sort > %{_builddir}/%{fetch_externals_file} \
   if [ -e "%{SOURCE99}" ] ; then                                         \
     if ! diff -u %{SOURCE99} %{_builddir}/%{fetch_externals_file} ; then \
       echo "ERROR: Bazel fetch sources changes w.r.t previous download"  \
