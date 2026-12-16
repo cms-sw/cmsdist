@@ -1,16 +1,21 @@
 # Common settings 
 BuildRequires: bazel java-env llvm
 %define build_type opt
+%define default_build_targets //tensorflow/tools/pip_package:wheel
+%if "%{?build_targets:set}" != "set"
+%define build_targets %{default_build_targets}
+%endif
 
 ## INCLUDE cpp-standard
 ## INCLUDE compilation_flags
 ## INCLUDE microarch_flags
 ## INCLUDE system_microarch
 
-%define fetch_externals_file %{tf_repo_cache_prefix}-%{realversion}.txt
+%define fetch_externals_file tensorflow-%{realversion}.txt
+%define repo_cache %{cmsroot}/tensorflow-repository_cache
 %define fetch_bazel_sources                                              \
   mkdir -p %{repo_cache}                                                 \
-  bazel $(echo "$BAZEL_OPTS" | sed -e 's| build | fetch |') %{build_targets} \
+  bazel $(echo "$BAZEL_OPTS" | sed -e 's| build | fetch |') %{default_build_targets} \
   find %{repo_cache} -name '*' -type f -follow | sed 's|^%{cmsroot}/||' | sort > %{_builddir}/%{fetch_externals_file} \
   if [ -e "%{SOURCE99}" ] ; then                                         \
     if ! diff -u %{SOURCE99} %{_builddir}/%{fetch_externals_file} ; then \
@@ -42,14 +47,12 @@ Source99: https://cmsrep.cern.ch/download/tensorflow/%{realversion}-%{_arch}?cms
 # downstream CMSSW code (e.g. PhysicsTools/TensorFlowAOT).
 Patch0: patches/tensorflow-tf2xla-return-type
 
-%define repo_cache %{cmsroot}/%{tf_repo_cache_prefix}-repository_cache
-
 %prep
 %setup -q -n tensorflow-%{realversion}
 %patch0 -p1
 sed -i -e 's|lib/python[^/]*/site-packages/|lib/python%{cms_python3_major_minor_version}/site-packages/|'  third_party/systemlibs/pybind11.BUILD
 grep 'targets *= *_LLVM_TARGETS' third_party/xla/third_party/llvm/setup.bzl
-sed -i -e 's|targets *= *_LLVM_TARGETS|targets = "Native"|' third_party/xla/third_party/llvm/setup.bzl
+sed -i -e 's|targets *= *_LLVM_TARGETS|targets = ["X86", "AArch64"]|' third_party/xla/third_party/llvm/setup.bzl
 
 %build
 
@@ -167,29 +170,25 @@ export TF_PYTHON_VERSION=%{cms_python3_major_minor_version}
 export TEST_TMPDIR=%{_builddir}/build
 export TF_CMS_EXTERNALS="%{_builddir}/cms_externals.txt"
 
-%if "%{n}" != "tensorflow-llvm"
-echo "png:${LIBPNG_ROOT}"                   >  ${TF_CMS_EXTERNALS}
+echo "zlib:${ZLIB_ROOT}"                    > ${TF_CMS_EXTERNALS}
+echo "pasta:"                               >> ${TF_CMS_EXTERNALS}
+echo "boringssl:"                           >> ${TF_CMS_EXTERNALS}
+echo "cython:"                              >> ${TF_CMS_EXTERNALS}
+echo "png:${LIBPNG_ROOT}"                   >> ${TF_CMS_EXTERNALS}
 echo "libjpeg_turbo:${LIBJPEG_TURBO_ROOT}"  >> ${TF_CMS_EXTERNALS}
-echo "zlib:${ZLIB_ROOT}"                    >> ${TF_CMS_EXTERNALS}
 echo "eigen_archive:${EIGEN_ROOT}"          >> ${TF_CMS_EXTERNALS}
 echo "curl:${CURL_ROOT}"                    >> ${TF_CMS_EXTERNALS}
 echo "com_github_grpc_grpc:${GRPC_ROOT}"    >> ${TF_CMS_EXTERNALS}
 echo "gif:${GIFLIB_ROOT}"                   >> ${TF_CMS_EXTERNALS}
 echo "hwloc:${HWLOC_ROOT}"                  >> ${TF_CMS_EXTERNALS}
 echo "org_sqlite:${SQLITE_ROOT}"            >> ${TF_CMS_EXTERNALS}
-echo "cython:"                              >> ${TF_CMS_EXTERNALS}
 echo "flatbuffers:${FLATBUFFERS_ROOT}"      >> ${TF_CMS_EXTERNALS}
 echo "pybind11:${PY3_PYBIND11_ROOT}"        >> ${TF_CMS_EXTERNALS}
 echo "absl_py:${PY3_ABSL_PY_ROOT}"          >> ${TF_CMS_EXTERNALS}
-echo "pasta:"                               >> ${TF_CMS_EXTERNALS}
-echo "boringssl:"                           >> ${TF_CMS_EXTERNALS}
-export TF_SYSTEM_LIBS=$(cat ${TF_CMS_EXTERNALS} | sed 's|:.*||' | tr "\n" "," | sed 's|,*$||')
-
 echo "pypi_numpy:${PY3_NUMPY_ROOT}"         >> ${TF_CMS_EXTERNALS}
-%else
-echo "zlib:${ZLIB_ROOT}" > ${TF_CMS_EXTERNALS}
-export TF_SYSTEM_LIBS=$(cat ${TF_CMS_EXTERNALS} | sed 's|:.*||' | tr "\n" "," | sed 's|,*$||')
-%endif
+
+export TF_SYSTEM_LIBS=$(cat ${TF_CMS_EXTERNALS} | sed 's|:.*||' | grep -v '^pypi_numpy$' | tr "\n" "," | sed 's|,*$||')
+
 
 #Create local repos for pypi_* packages required by TF
 tf_requirement=requirements_lock_%{cms_python3_major_version}_%{cms_python3_minor_version}.txt
