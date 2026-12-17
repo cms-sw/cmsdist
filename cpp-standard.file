@@ -1,5 +1,5 @@
 # C++ standard to use for CMS externals
-%define default_cxx_standard 20
+%define default_cxx_standard 23
 %if "%{?cms_cxx_standard:set}" != "set"
 %define cms_cxx_standard %{default_cxx_standard}
 %endif
