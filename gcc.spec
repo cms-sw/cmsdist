@@ -13,6 +13,7 @@ BuildRequires: gcc-prerequisites
 Source0: git+https://github.com/gcc-mirror/%{n}.git?obj=%{gccBranch}/%{gccTag}&export=%{moduleName}&output=/%{n}-%{realversion}-%{gccTag}.tgz
 Source1: https://github.com/gcc-mirror/gcc/commit/0a1d2ea57722c248777e1130de076e28c443ff8b.diff
 Source2: https://github.com/gcc-mirror/gcc/commit/77d01927bd7c989d431035251a5c196fe39bcec9.diff
+Patch0: gcc-14-asan-thread-allocator-race
 
 %define keep_archives true
 
@@ -21,6 +22,7 @@ Source2: https://github.com/gcc-mirror/gcc/commit/77d01927bd7c989d431035251a5c19
 %setup -T -b 0 -n %{moduleName}
 patch -p1 <%{_sourcedir}/0a1d2ea57722c248777e1130de076e28c443ff8b.diff
 patch -p1 <%{_sourcedir}/77d01927bd7c989d431035251a5c196fe39bcec9.diff
+%patch0 -p1
 
 # Filter out private stuff from RPM requires headers.
 cat << \EOF > %{name}-req
