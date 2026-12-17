@@ -1,4 +1,4 @@
-### RPM external boost 1.92.0
+### RPM external boost 1.93.0
 ## INCLUDE compilation_flags
 %define boost_tag %(echo %{realversion} | tr '.' '_')
 Source: https://archives.boost.io/release/%{realversion}/source/boost_%{boost_tag}.tar.gz
@@ -34,6 +34,9 @@ PYTHONV3=$(echo $PYTHON3_VERSION | cut -f1,2 -d.)
 # enable boost::mpi
 echo "using mpi ;" >> user-config.jam
 echo "using python : ${PYTHONV3} : ${PYTHON3_ROOT}/bin/python3 : ${PYTHON3_ROOT}/include/python${PYTHONV3} : ${PYTHON3_ROOT}/lib ;" >> user-config.jam
+
+# enable boost::iostreams Zstandard support
+echo "using zstd : : <include>${ZSTD_ROOT}/include <search>${ZSTD_ROOT}/lib <name>zstd ;" >> user-config.jam
 
 b2 -q \
    -d2 \
