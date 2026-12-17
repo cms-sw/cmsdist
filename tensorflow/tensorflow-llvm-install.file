@@ -27,6 +27,7 @@ for project in llvm mlir; do
       done
     ' sh %{i}/bin/ '{}' +
 done
+install -m 0644 %{_builddir}/%{all_tf_targets_file} %{i}/%{all_tf_targets_file}
 test -s %{i}/lib/llvm/libSupport.a
 test -s %{i}/lib/mlir/libIR.a
 test -x %{i}/bin/llvm-tblgen

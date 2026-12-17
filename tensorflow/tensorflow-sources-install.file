@@ -4,7 +4,6 @@
 %else
 %define bazel_dir %{_arch}-%{build_type}
 %endif
-
 mkdir %{i}/lib-xla-runtime
 find bazel-out/%{bazel_dir}/bin -path '*/pip_package/wheel_house/tensorflow-%{realversion}*.whl' | xargs --no-run-if-empty -i cp '{}' %{i}/
 find bazel-out/%{bazel_dir}/bin -path '*/external/ducc/libfft*.pic.a'             | xargs --no-run-if-empty -i cp '{}' %{i}/lib-xla-runtime

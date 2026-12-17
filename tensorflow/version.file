@@ -1,4 +1,4 @@
 %define tf_version  2.22.0
-%define tag         98e46b17ea9241eedc5d87204175e5cac956cffc
-%define branch      cms/v%{realversion}-llvm-tf
+%define branch cms/v%{realversion}-xla-tf
+%define tag 2751ef3892142ca099c92e7167f1f5e6c5873a81
 %define github_user cms-externals
