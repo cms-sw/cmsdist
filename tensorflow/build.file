@@ -98,16 +98,26 @@ export XLA_TF_ROOT=${XLA_TF_ROOT:?xla-tf build dependency is required}
 %endif
 %endif
 
+# Clang 23's v2 unaligned-load tuning causes runaway SelectionDAG combining in
+# this AVX-512 kernel. Keep the v2 ISA and -O2, but use generic tuning for it.
+%if "%{?override_microarch_name:set}" == "set"
+%if "%{selected_microarch_name}" == "x86-64-v2"
+%define x86_avx512_tune 1
+%endif
+%else
+%if "%{system_microarch_name}" == "x86-64-v2"
+%define x86_avx512_tune 1
+%endif
+%endif
+%if 0%{?x86_avx512_tune}
+BAZEL_OPTS="$BAZEL_OPTS --per_file_copt=external/XNNPACK/ynnpack/kernels/unary/x86_avx512[.]cc@-mtune=generic"
+BAZEL_OPTS="$BAZEL_OPTS --host_per_file_copt=external/XNNPACK/ynnpack/kernels/unary/x86_avx512[.]cc@-mtune=generic"
+%endif
+
 %if "%{?arch_build_flags}"
 BAZEL_OPTS="$BAZEL_OPTS $(echo %{arch_build_flags} | tr ' ' '\n' | grep -v '^$' | sed -e 's|^|--copt=|' | tr '\n' ' ')"
 %endif
 BAZEL_OPTS="$BAZEL_OPTS --config=%{build_type} --cxxopt=-std=c++%{cms_cxx_standard} --host_cxxopt=-std=c++%{cms_cxx_standard} --jobs %{compiling_processes}"
-%if "%{selected_microarch_name}" == "x86-64-v2"
-# Clang 23's v2 unaligned-load tuning causes runaway SelectionDAG combining in
-# this AVX-512 kernel. Keep the v2 ISA and -O2, but use generic tuning for it.
-BAZEL_OPTS="$BAZEL_OPTS --per_file_copt=external/XNNPACK/ynnpack/kernels/unary/x86_avx512[.]cc@-mtune=generic"
-BAZEL_OPTS="$BAZEL_OPTS --host_per_file_copt=external/XNNPACK/ynnpack/kernels/unary/x86_avx512[.]cc@-mtune=generic"
-%endif
 BAZEL_OPTS="$BAZEL_OPTS --config=nogcp --config=nonccl"
 # Use release versions for the wheel and tf.__version__, as expected by CMS AOT tools.
 BAZEL_OPTS="$BAZEL_OPTS --repo_env=ML_WHEEL_TYPE=release"
