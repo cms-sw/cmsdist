@@ -95,6 +95,7 @@ BAZEL_OPTS="$BAZEL_OPTS --@llvm-project//llvm:pfm=disable"
 export LLVM_TF_ROOT=${TENSORFLOW_LLVM_ROOT:?tensorflow-llvm build dependency is required}
 %if "%{n}" != "xla-tf"
 export XLA_TF_ROOT=${XLA_TF_ROOT:?xla-tf build dependency is required}
+export TF_SOURCE_COMMIT="%{tag}"
 %endif
 %endif
 
