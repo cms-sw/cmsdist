@@ -1,0 +1,164 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 3a7dda5..085ba94 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -173,7 +173,12 @@ list(APPEND openzl_files
+     ${headers}
+ )
+ 
+-add_library(openzl
++if(OPENZL_BUILD_SHARED_LIBS)
++    set(OPENZL_LIBRARY_TYPE SHARED)
++else()
++    set(OPENZL_LIBRARY_TYPE STATIC)
++endif()
++add_library(openzl ${OPENZL_LIBRARY_TYPE}
+     ${openzl_files}
+     "${CONFIG}")
+ 
+diff --git a/cli/CMakeLists.txt b/cli/CMakeLists.txt
+index 4410d01..45c5ad9 100644
+--- a/cli/CMakeLists.txt
++++ b/cli/CMakeLists.txt
+@@ -43,3 +43,5 @@ if(TARGET xgboost_external)
+ endif()
+ 
+ apply_openzl_compile_options_to_target(zli)
++
++install(TARGETS zli RUNTIME DESTINATION ${OPENZL_INSTALL_BINDIR})
+diff --git a/cpp/CMakeLists.txt b/cpp/CMakeLists.txt
+index a2d769e..3e3189c 100644
+--- a/cpp/CMakeLists.txt
++++ b/cpp/CMakeLists.txt
+@@ -6,7 +6,7 @@ file(GLOB_RECURSE cpp_private_headers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/c
+ file(GLOB_RECURSE cpp_public_headers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/cpp/include/*.hpp")
+ 
+ add_library(
+-    openzl_cpp
++    openzl_cpp ${OPENZL_LIBRARY_TYPE}
+     ${cpp_sources}
+ )
+ 
+diff --git a/py/CMakeLists.txt b/py/CMakeLists.txt
+index 7d78d38..139f90e 100644
+--- a/py/CMakeLists.txt
++++ b/py/CMakeLists.txt
+@@ -1,32 +1,5 @@
+ # Copyright (c) Meta Platforms, Inc. and affiliates.
+ 
+-if (NOT SKBUILD)
+-  message(WARNING "\
+-  This CMake file is meant to be executed using 'scikit-build-core'.
+-  Running it directly will almost certainly not produce the desired
+-  result. If you are a user trying to install this package, use the
+-  command below, which will install all necessary build dependencies,
+-  compile the package in an isolated environment, and then install it.
+-  =====================================================================
+-   $ pip install .
+-  =====================================================================
+-  If you are a software developer, and this is your own package, then
+-  it is usually much more efficient to install the build dependencies
+-  in your environment once and use the following command that avoids
+-  a costly creation of a new virtual environment at every compilation:
+-  =====================================================================
+-   $ pip install nanobind scikit-build-core[pyproject]
+-   $ pip install --no-build-isolation -ve .
+-  =====================================================================
+-  You may optionally add -Ceditable.rebuild=true to auto-rebuild when
+-  the package is imported. Otherwise, you need to rerun the above
+-  after editing C++ files.")
+-endif()
+-
+-if (OPENZL_BUILD_SHARED_LIBS)
+-  message(FATAL_ERROR "Python extension is not compatible with shared libraries")
+-endif()
+-
+ # Find Python
+ if (CMAKE_VERSION VERSION_LESS 3.18)
+   set(DEV_MODULE Development)
+@@ -38,38 +11,14 @@ find_package(Python 3.8
+     COMPONENTS Interpreter ${DEV_MODULE}
+     OPTIONAL_COMPONENTS Development.SABIModule)
+ 
+-# Import nanobind through CMake's find_package mechanism
+-if (SKBUILD)
+-  # Must be found via config lookup in scikit-build-core builds driven by pip
+-  find_package(nanobind CONFIG REQUIRED)
+-else()
+-  # Also allow for fetching Nanobind for development.
+-  # This won't work as expected for real builds of the Python package, but it
+-  # makes editor integrations work
+-
+-  # Download the dependencies of Nanobind. The alternative is to download using
+-  # a git tag, because it is included as a submodule. But that uses ssh to clone,
+-  # which can require the user to enter their private key password, which is a pain.
+-  set(TSL_ROBIN_MAP_ENABLE_INSTALL OFF)
+-  FetchContent_Declare(
+-      tsl-robin-map # v1.4.0
+-      URL https://github.com/Tessil/robin-map/archive/refs/tags/v1.4.0.zip
+-      URL_HASH SHA256=6e0ca21b68f4b029aab12e41428c450a412ab426ed73c59c7ccb360c8392e266
+-      OVERRIDE_FIND_PACKAGE
+-  )
+-  FetchContent_MakeAvailable(tsl-robin-map)
+-
+-  # Download Nanobind
+-  set(NB_CREATE_INSTALL_RULES OFF)
+-  set(NB_USE_SUBMODULE_DEPS OFF)
+-  FetchContent_Declare(
+-      nanobind
+-      URL https://github.com/wjakob/nanobind/archive/refs/tags/v2.7.0.zip
+-      URL_HASH SHA256=3cadbd08fdf07101d70467adbf9e9a203287519869af6bce1f2ab65df3caafc7
+-      OVERRIDE_FIND_PACKAGE
+-  )
+-  FetchContent_MakeAvailable(nanobind)
++# Use the installed nanobind package; never fetch build dependencies here.
++find_package(nanobind CONFIG REQUIRED)
++if(nanobind_VERSION VERSION_LESS 2.7 OR nanobind_VERSION VERSION_GREATER_EQUAL 4)
++    message(FATAL_ERROR "OpenZL requires nanobind >= 2.7 and < 4")
+ endif()
++set(OPENZL_PYTHON_INSTALL_DIR
++    "${OPENZL_INSTALL_LIBDIR}/python${Python_VERSION_MAJOR}.${Python_VERSION_MINOR}/site-packages/openzl"
++    CACHE STRING "OpenZL Python package install directory")
+ 
+ # Define the Python extension
+ nanobind_add_module(
+@@ -96,7 +45,9 @@ target_include_directories(
+ target_link_libraries(ext PRIVATE openzl_cpp openzl sddl_compiler_lib sddl2_compiler_lib)
+ apply_openzl_compile_options_to_target(ext NO_WARNINGS)
+ 
+-install(TARGETS ext LIBRARY DESTINATION openzl)
++install(TARGETS ext LIBRARY DESTINATION ${OPENZL_PYTHON_INSTALL_DIR})
++install(DIRECTORY src/openzl/ DESTINATION ${OPENZL_PYTHON_INSTALL_DIR}
++    FILES_MATCHING PATTERN "*.py")
+ 
+ if (SKBUILD AND NOT (Python_VERSION_MAJOR EQUAL 3 AND Python_VERSION_MINOR LESS 9))
+   # Only build stubs for scikit-build-core builds, as otherwise the
+diff --git a/tools/CMakeLists.txt b/tools/CMakeLists.txt
+index 0050e5e..177fe54 100644
+--- a/tools/CMakeLists.txt
++++ b/tools/CMakeLists.txt
+@@ -21,7 +21,7 @@ if(OPENZL_BUILD_TOOLS)
+   set(OPENZL_BUILD_TRAINING_TOOLS ON)
+   # xgboost has no Emscripten/WASM build
+   if(NOT EMSCRIPTEN)
+-    set(OPENZL_BUILD_ML_SELECTOR ON)
++    # Keep optional XGBoost training disabled for offline builds.
+   endif()
+ endif()
+ if(OPENZL_BUILD_CLI)
+@@ -31,7 +31,7 @@ if(OPENZL_BUILD_CLI)
+   set(OPENZL_BUILD_SDDL_TOOLS ON)
+   set(OPENZL_BUILD_TRAINING_TOOLS ON)
+   if(NOT EMSCRIPTEN)
+-    set(OPENZL_BUILD_ML_SELECTOR ON)
++    # Keep optional XGBoost training disabled for offline builds.
+   endif()
+ endif()
+ if(OPENZL_BUILD_PYTHON_EXT)
+diff --git a/tools/training/CMakeLists.txt b/tools/training/CMakeLists.txt
+--- a/tools/training/CMakeLists.txt
++++ b/tools/training/CMakeLists.txt
+@@ -9,1 +8,0 @@ if (OPENZL_BUILD_TRAINING_TOOLS)
+-  list(FILTER training_sources EXCLUDE REGEX "tests/.*\\.cpp$")
+@@ -17,1 +15,0 @@ if (OPENZL_BUILD_TRAINING_TOOLS)
+-  list(FILTER training_headers EXCLUDE REGEX "tests/.*\\.h$")
