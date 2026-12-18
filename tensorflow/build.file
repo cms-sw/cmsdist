@@ -1,13 +1,22 @@
 # Common settings 
-%define branch      cms/v%{realversion}
-%define github_user cms-externals
+BuildRequires: bazel java-env llvm
+Requires: python3 zlib zstd
 %define build_type opt
-%define pythonOnly no
+%define build_targets //tensorflow/tools/pip_package:wheel
+
+## INCLUDE cpp-standard
+## INCLUDE compilation_flags
+## INCLUDE microarch_flags
+## INCLUDE system_microarch
+
+%define all_tf_targets_file all-tf-wheel-targets.txt
 %define fetch_externals_file tensorflow-%{realversion}.txt
+%define tf_cache_dir tensorflow-repository_cache
+%define repo_cache %{cmsroot}/%{tf_cache_dir}
 %define fetch_bazel_sources                                              \
   mkdir -p %{repo_cache}                                                 \
-  bazel $(echo "$BAZEL_OPTS" | sed -e 's| build | fetch |') //tensorflow/tools/pip_package:wheel \
-  find %{repo_cache} -name '*' -type f -follow | sed 's|^%{cmsroot}/||' | sort > %{_builddir}/%{fetch_externals_file} \
+  bazel $BAZEL_OPTS_PRE fetch $BAZEL_OPTS  %{build_targets}              \
+  find %{repo_cache} -name '*' -type f -follow | sed 's|^%{repo_cache}/||' | sort > %{_builddir}/%{fetch_externals_file} \
   if [ -e "%{SOURCE99}" ] ; then                                         \
     if ! diff -u %{SOURCE99} %{_builddir}/%{fetch_externals_file} ; then \
       echo "ERROR: Bazel fetch sources changes w.r.t previous download"  \
@@ -16,14 +25,6 @@
       exit 1                                                             \
     fi                                                                   \
   fi
-
-##Tensorflow Common build files
-BuildRequires: bazel java-env
-#Keep all requires in separate file, so that can be included in py-tensorflow too
-## INCLUDE cpp-standard
-## INCLUDE tensorflow/tensorflow-requires
-## INCLUDE compilation_flags
-## INCLUDE microarch_flags
 
 #Set tensorflow_mkldnn_contraction_kernel option
 #https://github.com/tensorflow/tensorflow/blob/v2.12.1/tensorflow/core/kernels/BUILD#L79-L89
@@ -39,27 +40,20 @@ BuildRequires: bazel java-env
 %endif
 
 Source0: git+https://github.com/%{github_user}/tensorflow.git?obj=%{branch}/%{tag}&export=tensorflow-%{realversion}&output=/tensorflow-%{realversion}.tgz
-Source99: https://cmsrep.cern.ch/download/tensorflow/%{realversion}-%{_arch}?cmsdist-generated=1&cmsdist-expanded-source=1&cp=3%{cmsdist_minor_version_python3}&src_version=1&src=%{branch}/%{tag}&output=/%{fetch_externals_file}
+Source99: https://cmsrep.cern.ch/download/tensorflow/%{realversion}-%{_arch}?cmsdist-generated=1&cmsdist-expanded-source=1&cp=3%{cmsdist_minor_version_python3}&src_version=1&base_directory=%{tf_cache_dir}&src=%{branch}/%{tag}&output=/%{fetch_externals_file}
+
 # Add a trailing unreachable statement after the fully-covered switch in
 # xla::cpu::EncodedBufferAllocationInfo::operator BufferAllocationInfo() so that
 # gcc does not fail the header with -Werror=return-type when it is included by
 # downstream CMSSW code (e.g. PhysicsTools/TensorFlowAOT).
 Patch0: patches/tensorflow-tf2xla-return-type
 
-%define repo_cache %{cmsroot}/tensorflow-repository_cache
-%if "%{?build_type:set}" != "set"
-%define build_type opt
-%endif
-%if "%{?tfversion:set}" != "set"
-%define tfversion %{realversion}
-%endif
-
-%define majorversion %(echo %tfversion | cut -d . -f 1)
-
 %prep
 %setup -q -n tensorflow-%{realversion}
 %patch0 -p1
 sed -i -e 's|lib/python[^/]*/site-packages/|lib/python%{cms_python3_major_minor_version}/site-packages/|'  third_party/systemlibs/pybind11.BUILD
+grep 'targets *= *_LLVM_TARGETS' third_party/xla/third_party/llvm/setup.bzl
+sed -i -e 's|targets *= *_LLVM_TARGETS|targets = ["X86", "AArch64"]|' third_party/xla/third_party/llvm/setup.bzl
 
 %build
 
@@ -74,34 +68,57 @@ export TF_NEED_CLANG=1
 export CLANG_COMPILER_PATH="${LLVM_ROOT}/bin/clang"
 export CC_OPT_FLAGS="-Wno-sign-compare"
 
-BAZEL_OPTS="--batch --output_user_root ../build"
+BAZEL_OPTS_PRE="--batch --output_user_root ../build"
 # For Java17+
 if [ $(${JAVA_HOME}/bin/java -version 2>&1 | grep -E -i 'openjdk version "[1-9]' | sed -E 's|.* "([0-9]+)[.].*|\1|') -ge 17 ] ; then
-BAZEL_OPTS="$BAZEL_OPTS --host_jvm_args=--add-opens=java.base/java.nio=ALL-UNNAMED"
-BAZEL_OPTS="$BAZEL_OPTS --host_jvm_args=--add-opens=java.base/java.lang=ALL-UNNAMED"
+BAZEL_OPTS_PRE="$BAZEL_OPTS_PRE --host_jvm_args=--add-opens=java.base/java.nio=ALL-UNNAMED"
+BAZEL_OPTS_PRE="$BAZEL_OPTS_PRE --host_jvm_args=--add-opens=java.base/java.lang=ALL-UNNAMED"
 fi
 
-DISTINCT_HOST_CONFIG="false"
-BAZEL_OPTS="$BAZEL_OPTS build -s --verbose_failures"
+BAZEL_OPTS="-s --verbose_failures"
+BAZEL_OPTS="$BAZEL_OPTS --copt=-DEIGEN_USE_AVX512_GEMM_KERNELS=0"
 
+# Set the micro-architecture flag
+%if "%{default_pkgname}" != "tensorflow-sources"
+BAZEL_OPTS="$BAZEL_OPTS --copt=%{system_microarch}"
+%else
 %if "%{selected_microarch}"
 BAZEL_OPTS="$BAZEL_OPTS --copt=%{selected_microarch}"
-%if "%{selected_microarch}" != "%{default_microarch}"
-DISTINCT_HOST_CONFIG="true"
+%else
+BAZEL_OPTS="$BAZEL_OPTS --copt=%{system_microarch}"
 %endif
-BAZEL_OPTS="$BAZEL_OPTS --copt=-DEIGEN_USE_AVX512_GEMM_KERNELS=0"
 %endif
-BAZEL_OPTS="$BAZEL_OPTS"
+
+%if "%{n}" != "tensorflow-llvm"
+BAZEL_OPTS="$BAZEL_OPTS --@llvm-project//llvm:pfm=disable"
+# Reuse the LLVM/MLIR archives built from the matching TensorFlow LLVM overlay.
+export LLVM_TF_ROOT=${TENSORFLOW_LLVM_ROOT:?tensorflow-llvm build dependency is required}
+%if "%{n}" != "xla-tf"
+export XLA_TF_ROOT=${XLA_TF_ROOT:?xla-tf build dependency is required}
+export TF_SOURCE_COMMIT="%{tag}"
+%endif
+%endif
+
+# Clang 23's v2 unaligned-load tuning causes runaway SelectionDAG combining in
+# this AVX-512 kernel. Keep the v2 ISA and -O2, but use generic tuning for it.
+%if "%{?override_microarch_name:set}" == "set"
+%if "%{selected_microarch_name}" == "x86-64-v2"
+%define x86_avx512_tune 1
+%endif
+%else
+%if "%{system_microarch_name}" == "x86-64-v2"
+%define x86_avx512_tune 1
+%endif
+%endif
+%if 0%{?x86_avx512_tune}
+BAZEL_OPTS="$BAZEL_OPTS --per_file_copt=external/XNNPACK/ynnpack/kernels/unary/x86_avx512[.]cc@-mtune=generic"
+BAZEL_OPTS="$BAZEL_OPTS --host_per_file_copt=external/XNNPACK/ynnpack/kernels/unary/x86_avx512[.]cc@-mtune=generic"
+%endif
+
 %if "%{?arch_build_flags}"
 BAZEL_OPTS="$BAZEL_OPTS $(echo %{arch_build_flags} | tr ' ' '\n' | grep -v '^$' | sed -e 's|^|--copt=|' | tr '\n' ' ')"
 %endif
 BAZEL_OPTS="$BAZEL_OPTS --config=%{build_type} --cxxopt=-std=c++%{cms_cxx_standard} --host_cxxopt=-std=c++%{cms_cxx_standard} --jobs %{compiling_processes}"
-%if "%{selected_microarch_name}" == "x86-64-v2"
-# Clang 23's v2 unaligned-load tuning causes runaway SelectionDAG combining in
-# this AVX-512 kernel. Keep the v2 ISA and -O2, but use generic tuning for it.
-BAZEL_OPTS="$BAZEL_OPTS --per_file_copt=external/XNNPACK/ynnpack/kernels/unary/x86_avx512[.]cc@-mtune=generic"
-BAZEL_OPTS="$BAZEL_OPTS --host_per_file_copt=external/XNNPACK/ynnpack/kernels/unary/x86_avx512[.]cc@-mtune=generic"
-%endif
 BAZEL_OPTS="$BAZEL_OPTS --config=nogcp --config=nonccl"
 # Use release versions for the wheel and tf.__version__, as expected by CMS AOT tools.
 BAZEL_OPTS="$BAZEL_OPTS --repo_env=ML_WHEEL_TYPE=release"
@@ -136,9 +153,6 @@ BAZEL_OPTS="$BAZEL_OPTS --host_per_file_copt=external/jpegxl/.*,external/com_goo
 BAZEL_OPTS="$BAZEL_OPTS --host_action_env=LD_LIBRARY_PATH=${LD_LIBRARY_PATH} --action_env=LD_LIBRARY_PATH=${LD_LIBRARY_PATH}"
 %if "%{enable_tf_mkldnn}" == "0"
 BAZEL_OPTS="$BAZEL_OPTS --define=zendnn=true --define=build_with_mkl_dnn_only=false --define=build_with_mkl=false --define=enable_mkl=false --define=tensorflow_mkldnn_contraction_kernel=0 --define=build_with_mkl_opensource=false"
-%endif
-%ifarch ppc64le
-BAZEL_OPTS="$BAZEL_OPTS --define tflite_with_xnnpack=false"
 %endif
 BAZEL_OPTS="$BAZEL_OPTS --repository_cache=%{repo_cache}"
 
@@ -177,26 +191,24 @@ export TF_PYTHON_VERSION=%{cms_python3_major_minor_version}
 export TEST_TMPDIR=%{_builddir}/build
 export TF_CMS_EXTERNALS="%{_builddir}/cms_externals.txt"
 
-echo "png:${LIBPNG_ROOT}"                   >  ${TF_CMS_EXTERNALS}
+echo "zlib:${ZLIB_ROOT}"                    > ${TF_CMS_EXTERNALS}
+echo "pasta:"                               >> ${TF_CMS_EXTERNALS}
+echo "boringssl:"                           >> ${TF_CMS_EXTERNALS}
+echo "cython:"                              >> ${TF_CMS_EXTERNALS}
+echo "png:${LIBPNG_ROOT}"                   >> ${TF_CMS_EXTERNALS}
 echo "libjpeg_turbo:${LIBJPEG_TURBO_ROOT}"  >> ${TF_CMS_EXTERNALS}
-echo "zlib:${ZLIB_ROOT}"                    >> ${TF_CMS_EXTERNALS}
 echo "eigen_archive:${EIGEN_ROOT}"          >> ${TF_CMS_EXTERNALS}
 echo "curl:${CURL_ROOT}"                    >> ${TF_CMS_EXTERNALS}
-#echo "com_google_protobuf:${PROTOBUF_ROOT}" >> ${TF_CMS_EXTERNALS}
 echo "com_github_grpc_grpc:${GRPC_ROOT}"    >> ${TF_CMS_EXTERNALS}
 echo "gif:${GIFLIB_ROOT}"                   >> ${TF_CMS_EXTERNALS}
 echo "hwloc:${HWLOC_ROOT}"                  >> ${TF_CMS_EXTERNALS}
 echo "org_sqlite:${SQLITE_ROOT}"            >> ${TF_CMS_EXTERNALS}
-echo "cython:"                              >> ${TF_CMS_EXTERNALS}
 echo "flatbuffers:${FLATBUFFERS_ROOT}"      >> ${TF_CMS_EXTERNALS}
 echo "pybind11:${PY3_PYBIND11_ROOT}"        >> ${TF_CMS_EXTERNALS}
 echo "absl_py:${PY3_ABSL_PY_ROOT}"          >> ${TF_CMS_EXTERNALS}
-echo "pasta:"                               >> ${TF_CMS_EXTERNALS}
-echo "boringssl:"                           >> ${TF_CMS_EXTERNALS}
-
-export TF_SYSTEM_LIBS=$(cat ${TF_CMS_EXTERNALS} | sed 's|:.*||' | tr "\n" "," | sed 's|,*$||')
-
 echo "pypi_numpy:${PY3_NUMPY_ROOT}"         >> ${TF_CMS_EXTERNALS}
+
+export TF_SYSTEM_LIBS=$(cat ${TF_CMS_EXTERNALS} | sed 's|:.*||' | grep -v '^pypi_numpy$' | tr "\n" "," | sed 's|,*$||')
 
 #Create local repos for pypi_* packages required by TF
 tf_requirement=requirements_lock_%{cms_python3_major_version}_%{cms_python3_minor_version}.txt
@@ -238,30 +250,42 @@ export PYTHONPATH=$PYTHON3PATH
 
 ./configure
 
+# Build only the LLVM and MLIR targets reached by the configured TensorFlow
+# wheel graph. Keep the resolved target list for both fetch and build phases.
+selected_targets="%{_builddir}/targets.txt"
+%if "%{default_pkgname}" != "tensorflow-sources"
+%if "%{n}" == "tensorflow-llvm"
+all_targets="%{_builddir}/%{all_tf_targets_file}"
+bazel $BAZEL_OPTS_PRE cquery $BAZEL_OPTS 'filter("^@+", deps(%{build_targets}))' --output=label | cut -d' ' -f1 > "${all_targets}"
+%else
+all_targets="${TENSORFLOW_LLVM_ROOT}/%{all_tf_targets_file}"
+%endif
+rm -f "${selected_targets}"
+touch "${selected_targets}"
+%if "%{n}" == "tensorflow-llvm"
+grep -E '^@+llvm-project//(llvm|mlir)(:|/)' ${all_targets} | sort -u > "${selected_targets}"
+%endif
+%if "%{n}" == "xla-tf"
+grep -E '^@+(xla//xla|tsl//tsl)(:|/)'  ${all_targets} | sort -u > "${selected_targets}"
+%endif
+test -s "${selected_targets}"
+%else
+echo "%{build_targets}" > "${selected_targets}"
+%endif
+
 # Check fetch and compare with already cached sources
 %fetch_bazel_sources
 
+%if "%{default_pkgname}" != "tensorflow-llvm"
 # build numpy first to fix the pypi_numpy repo
-bazel $BAZEL_OPTS //third_party/py/numpy
+bazel $BAZEL_OPTS_PRE build $BAZEL_OPTS //third_party/py/numpy
 build_dir=$(readlink bazel-out | sed 's|/execroot/org_tensorflow/bazel-out$||')
 ln -s ${PYTHON3_LIB_SITE_PACKAGES} ${build_dir}/external/pypi_numpy/site-packages
-
-# build tensorflow python targets
-bazel $BAZEL_OPTS //tensorflow/tools/pip_package:wheel
-
-%install
-%ifarch x86_64
-%define bazel_dir k8-%{build_type}
-%else
-%define bazel_dir %{_arch}-%{build_type}
 %endif
 
-mkdir %{i}/lib-xla-runtime
-find bazel-out/%{bazel_dir}/bin -path '*/pip_package/wheel_house/tensorflow-%{realversion}*.whl' | xargs --no-run-if-empty -i cp '{}' %{i}/
-find bazel-out/%{bazel_dir}/bin -path '*/external/ducc/libfft*.pic.a'             | xargs --no-run-if-empty -i cp '{}' %{i}/lib-xla-runtime
-# TF 2.21 dropped nsync and the standalone TSL mutex lib in favour of abseil
-# synchronisation, so libmutex.pic.a / libnsync_cpp.pic.a no longer exist (and
-# local_tsl was renamed to tsl). Only the ducc FFT runtime libs remain here.
-for lib in libfft.pic.a libfft_wrapper.pic.a ; do
-  test -e %{i}/lib-xla-runtime/${lib}
-done
+# build tensorflow python targets
+bazel $BAZEL_OPTS_PRE build $BAZEL_OPTS --target_pattern_file=%{_builddir}/targets.txt
+
+%install
+
+## INCLUDE tensorflow/%{default_pkgname}-install
