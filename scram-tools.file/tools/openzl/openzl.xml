@@ -1,0 +1,14 @@
+<tool revision="1">
+  <info url="https://github.com/meta/openzl"/>
+  <lib name="openzl_cpp"/>
+  <lib name="openzl"/>
+  <client>
+    <environment name="LIBDIR" default="$TOOL_BASE/lib"/>
+    <environment name="INCLUDE" default="$TOOL_BASE/include"/>
+  </client>
+  <runtime name="PATH" value="$TOOL_BASE/bin" type="path"/>
+  <runtime name="ROOT_INCLUDE_PATH" value="$INCLUDE" type="path"/>
+  <use name="zstd"/>
+  <use name="lz4"/>
+  <use name="root_cxxdefaults"/>
+</tool>
