@@ -1,0 +1,239 @@
+diff --git a/build-scripts/cmake/openzl-config.cmake.in b/build-scripts/cmake/openzl-config.cmake.in
+index 6c8a0df..6edcb63 100644
+--- a/build-scripts/cmake/openzl-config.cmake.in
++++ b/build-scripts/cmake/openzl-config.cmake.in
+@@ -21,6 +21,16 @@ set_and_check(OPENZL_CMAKE_DIR "@PACKAGE_OPENZL_INSTALL_CMAKEDIR@")
+ # openzl's prefix directory in the OPENZL_PREFIX_DIR variable
+ set(OPENZL_PREFIX_DIR "${PACKAGE_PREFIX_DIR}")
+ 
++find_dependency(zstd 1.5.7 CONFIG)
++# cmsdist installs LZ4 with Make, which does not export a CMake config.
++set(_OPENZL_SAVED_MODULE_PATH "${CMAKE_MODULE_PATH}")
++list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}")
++find_dependency(lz4 1.10.0 MODULE)
++set(CMAKE_MODULE_PATH "${_OPENZL_SAVED_MODULE_PATH}")
++unset(_OPENZL_SAVED_MODULE_PATH)
++find_dependency(Threads)
++
++
+ # Include the openzl-targets.cmake file, which is generated from our CMake rules
+ if (NOT TARGET OpenZL::openzl)
+   include("${OPENZL_CMAKE_DIR}/openzl-targets.cmake")
+diff --git a/build-scripts/cmake/openzl-deps.cmake b/build-scripts/cmake/openzl-deps.cmake
+index 62c1229..3d81bf2 100644
+--- a/build-scripts/cmake/openzl-deps.cmake
++++ b/build-scripts/cmake/openzl-deps.cmake
+@@ -16,178 +16,17 @@ if (OPENZL_SANITIZE_MEMORY)
+     endif()
+ endif()
+ 
+-set(ZSTD_LEGACY_SUPPORT OFF)
++# Use the shared libraries provided by the external packages.
++find_package(zstd 1.5.7 CONFIG REQUIRED)
++find_package(lz4 1.10.0 MODULE REQUIRED)
++list(APPEND OPENZL_LINK_LIBRARIES zstd::libzstd_shared LZ4::lz4)
+ 
+-# Two-tier zstd dependency resolution with automated hash verification
+-# 1. Git submodule (matches Makefile behavior)
+-# 2. FetchContent + URL (no git required, cryptographically verified)
+-
+-set(ZSTD_VERSION "1.5.7")
+-set(ZSTD_DIRNAME "zstd-${ZSTD_VERSION}")
+-set(ZSTD_TARBALL_SHA256 "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3")
+-set(ZSTD_EXPECTED_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/deps/zstd/lib/zstd.h")
+-set(ZSTD_EXPECTED_CMAKE "${CMAKE_CURRENT_SOURCE_DIR}/deps/zstd/build/cmake/CMakeLists.txt")
+-
+-# Helper function to check if zstd is available and working
+-function(check_zstd_available RESULT_VAR)
+-    if(EXISTS "${ZSTD_EXPECTED_HEADER}" AND EXISTS "${ZSTD_EXPECTED_CMAKE}")
+-        set(${RESULT_VAR} TRUE PARENT_SCOPE)
+-    else()
+-        set(${RESULT_VAR} FALSE PARENT_SCOPE)
+-    endif()
+-endfunction()
+-
+-message(STATUS "Attempting zstd dependency resolution...")
+-
+-# Check if zstd is already available
+-check_zstd_available(ZSTD_AVAILABLE)
+-if(ZSTD_AVAILABLE)
+-    message(STATUS "zstd dependency already present")
+-else()
+-    # Tier 1: Git Submodule (existing approach, matches Makefile)
+-    message(STATUS "Tier 1: Trying git submodule...")
+-    execute_process(
+-        COMMAND git submodule update --init --single-branch --depth 1 deps/zstd
+-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+-        RESULT_VARIABLE GIT_SUBMOD_RESULT
+-        OUTPUT_QUIET ERROR_QUIET
+-    )
+-
+-    check_zstd_available(ZSTD_AVAILABLE)
++# Make the LZ4 finder available to downstream OpenZL consumers as well.
++if(OPENZL_INSTALL)
++    install(FILES "${CMAKE_CURRENT_LIST_DIR}/Findlz4.cmake"
++        DESTINATION "${OPENZL_INSTALL_CMAKEDIR}" COMPONENT dev)
+ endif()
+ 
+-# Tier 2: FetchContent + URL with Hash Verification
+-if(NOT ZSTD_AVAILABLE)
+-    message(STATUS "Tier 1 failed. Tier 2: Trying FetchContent with verified tarball...")
+-
+-    include(FetchContent)
+-
+-    # Clean up any partial downloads first
+-    file(REMOVE_RECURSE "${CMAKE_CURRENT_SOURCE_DIR}/deps/zstd")
+-    file(REMOVE_RECURSE "${CMAKE_CURRENT_SOURCE_DIR}/deps/${ZSTD_DIRNAME}")
+-
+-    # DOWNLOAD_EXTRACT_TIMESTAMP was added in CMake 3.24
+-    if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.24")
+-        set(ZSTD_FETCH_TIMESTAMP_OPT DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+-    else()
+-        set(ZSTD_FETCH_TIMESTAMP_OPT)
+-    endif()
+-
+-    message(STATUS "Using hash verification for tarball download")
+-    FetchContent_Declare(zstd_tarball
+-        URL https://github.com/facebook/zstd/releases/download/v${ZSTD_VERSION}/${ZSTD_DIRNAME}.tar.gz
+-        URL_HASH SHA256=${ZSTD_TARBALL_SHA256}
+-        ${ZSTD_FETCH_TIMESTAMP_OPT}
+-        SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/zstd"
+-    )
+-
+-    FetchContent_MakeAvailable(zstd_tarball)
+-    check_zstd_available(ZSTD_AVAILABLE)
+-endif()
+-
+-# Final check
+-if(NOT ZSTD_AVAILABLE)
+-    message(FATAL_ERROR "Failed to obtain zstd dependency through all available methods (git submodule, FetchContent+tarball)")
+-endif()
+-
+-message(STATUS "zstd dependency resolved successfully")
+-
+-# Set zstd build options before making it available
+-# Disable zstd shared library on MSVC-frontend compilers (MSVC and ClangCL).
+-# ClangCL: rc.exe cannot find Clang's internal headers (e.g. __stddef_ptrdiff_t.h).
+-# Plain MSVC: static CRT (/MT) is incompatible with a dynamically-linked zstd DLL.
+-if(CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+-    set(ZSTD_BUILD_SHARED OFF CACHE BOOL "")
+-endif()
+-set(ZSTD_BUILD_PROGRAMS OFF CACHE BOOL "")
+-set(ZSTD_BUILD_CONTRIB OFF CACHE BOOL "")
+-set(ZSTD_BUILD_TESTS OFF CACHE BOOL "")
+-
+-# Add zstd subdirectory directly instead of using FetchContent
+-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/deps/zstd/build/cmake" zstd_build)
+-# Note: find_package not needed when using add_subdirectory - targets are directly available
+-list(APPEND OPENZL_LINK_LIBRARIES libzstd)
+-
+-# Same two-tier lz4 dependency resolution with automated hash verification
+-set(LZ4_VERSION "1.10.0")
+-set(LZ4_DIRNAME "lz4-${LZ4_VERSION}")
+-set(LZ4_TARBALL_SHA256 "537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b")
+-set(LZ4_EXPECTED_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/deps/lz4/lib/lz4.h")
+-set(LZ4_EXPECTED_CMAKE "${CMAKE_CURRENT_SOURCE_DIR}/deps/lz4/build/cmake/CMakeLists.txt")
+-
+-function(check_lz4_available RESULT_VAR)
+-    if(EXISTS "${LZ4_EXPECTED_HEADER}" AND EXISTS "${LZ4_EXPECTED_CMAKE}")
+-        set(${RESULT_VAR} TRUE PARENT_SCOPE)
+-    else()
+-        set(${RESULT_VAR} FALSE PARENT_SCOPE)
+-    endif()
+-endfunction()
+-
+-message(STATUS "Attempting lz4 dependency resolution...")
+-check_lz4_available(LZ4_AVAILABLE)
+-
+-if (NOT LZ4_AVAILABLE)
+-    message(STATUS "Tier 1: Trying git submodule...")
+-    execute_process(
+-        COMMAND git submodule update --init --single-branch --depth 1 deps/lz4
+-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+-        RESULT_VARIABLE GIT_SUBMOD_RESULT
+-        OUTPUT_QUIET ERROR_QUIET
+-    )
+-
+-    check_lz4_available(LZ4_AVAILABLE)
+-endif()
+-
+-check_lz4_available(LZ4_AVAILABLE)
+-if(NOT LZ4_AVAILABLE)
+-    message(STATUS "Tier 1 failed. Tier 2: Trying FetchContent with verified tarball...")
+-
+-    include(FetchContent)
+-
+-    # Clean up any partial downloads first
+-    file(REMOVE_RECURSE "${CMAKE_CURRENT_SOURCE_DIR}/deps/lz4")
+-    file(REMOVE_RECURSE "${CMAKE_CURRENT_SOURCE_DIR}/deps/${LZ4_DIRNAME}")
+-
+-    message(STATUS "Using hash verification for tarball download")
+-    FetchContent_Declare(lz4_tarball
+-        URL https://github.com/lz4/lz4/releases/download/v${LZ4_VERSION}/${LZ4_DIRNAME}.tar.gz
+-        URL_HASH SHA256=${LZ4_TARBALL_SHA256}
+-        DOWNLOAD_EXTRACT_TIMESTAMP ON
+-        SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/lz4"
+-    )
+-
+-    FetchContent_MakeAvailable(lz4_tarball)
+-endif()
+-
+-check_lz4_available(LZ4_AVAILABLE)
+-if(NOT LZ4_AVAILABLE)
+-    message(FATAL_ERROR "Failed to obtain lz4 dependency through all available methods (git submodule, FetchContent+tarball)")
+-endif()
+-message(STATUS "lz4 dependency resolved successfully")
+-
+-set(LZ4_BUILD_TESTS OFF CACHE BOOL "")
+-set(LZ4_BUILD_CLI OFF CACHE BOOL "" FORCE)
+-set(LZ4_BUNDLED_MODE OFF CACHE BOOL "" FORCE)
+-
+-# Save current BUILD_SHARED_LIBS and BUILD_STATIC_LIBS values
+-set(_OPENZL_SAVED_BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS})
+-set(_OPENZL_SAVED_BUILD_STATIC_LIBS ${BUILD_STATIC_LIBS})
+-
+-# Force lz4 to build static library only to avoid polluting global BUILD_SHARED_LIBS
+-set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+-set(BUILD_STATIC_LIBS ON CACHE BOOL "" FORCE)
+-
+-# Add lz4 subdirectory directly instead of using FetchContent
+-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/deps/lz4/build/cmake" lz4_build)
+-
+-# Restore BUILD_SHARED_LIBS and BUILD_STATIC_LIBS to their original values
+-set(BUILD_SHARED_LIBS ${_OPENZL_SAVED_BUILD_SHARED_LIBS} CACHE BOOL "" FORCE)
+-set(BUILD_STATIC_LIBS ${_OPENZL_SAVED_BUILD_STATIC_LIBS} CACHE BOOL "" FORCE)
+-
+-list(APPEND OPENZL_LINK_LIBRARIES lz4)
+-list(APPEND OPENZL_INCLUDE_DIRECTORIES
+-    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/deps/lz4/lib>")
+-
+ find_library(MATH_LIBRARY m)
+ if(MATH_LIBRARY)
+     list(APPEND OPENZL_LINK_LIBRARIES m)
+diff --git a/build-scripts/cmake/Findlz4.cmake b/build-scripts/cmake/Findlz4.cmake
+new file mode 100644
+--- /dev/null
++++ b/build-scripts/cmake/Findlz4.cmake
+@@ -0,0 +1,22 @@
++# Locate the headers and library installed by the LZ4 Makefile.
++find_path(LZ4_INCLUDE_DIR NAMES lz4.h)
++find_library(LZ4_LIBRARY NAMES lz4)
++if(LZ4_INCLUDE_DIR)
++    file(STRINGS "${LZ4_INCLUDE_DIR}/lz4.h" _LZ4_VERSION_LINES
++        REGEX "^#define LZ4_VERSION_(MAJOR|MINOR|RELEASE) +[0-9]+")
++    foreach(_component MAJOR MINOR RELEASE)
++        string(REGEX MATCH "LZ4_VERSION_${_component} +([0-9]+)" _match "${_LZ4_VERSION_LINES}")
++        set(_LZ4_${_component} "${CMAKE_MATCH_1}")
++    endforeach()
++    set(LZ4_VERSION "${_LZ4_MAJOR}.${_LZ4_MINOR}.${_LZ4_RELEASE}")
++endif()
++include(FindPackageHandleStandardArgs)
++find_package_handle_standard_args(lz4
++    REQUIRED_VARS LZ4_LIBRARY LZ4_INCLUDE_DIR VERSION_VAR LZ4_VERSION)
++if(lz4_FOUND AND NOT TARGET LZ4::lz4)
++    add_library(LZ4::lz4 UNKNOWN IMPORTED)
++    set_target_properties(LZ4::lz4 PROPERTIES
++        IMPORTED_LOCATION "${LZ4_LIBRARY}"
++        INTERFACE_INCLUDE_DIRECTORIES "${LZ4_INCLUDE_DIR}")
++endif()
++mark_as_advanced(LZ4_INCLUDE_DIR LZ4_LIBRARY)
