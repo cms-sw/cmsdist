@@ -176,7 +176,6 @@ Requires: libunwind
 %ifnarch ppc64le
 %ifnarch riscv64
 Requires: igprof
-Requires: heaptrack
 Requires: prmon
 Requires: sccache
 %endif
