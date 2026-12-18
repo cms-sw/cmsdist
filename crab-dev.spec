@@ -3,8 +3,8 @@
 #For any other change, increment version_suffix
 ##########################################
 %define version_suffix 00
-%define crabclient_version v3.260630
+%define crabclient_version v3.261218
 ### RPM cms crab-dev %{crabclient_version}.%{version_suffix}
-%define crabserver_version v3.260622
+%define crabserver_version v3.261209
 
 ## IMPORT crab-build
