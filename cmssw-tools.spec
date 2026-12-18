@@ -105,6 +105,7 @@ Requires: dd4hep
 %{!?without_valgrind:Requires: valgrind}
 Requires: cmsswdata
 Requires: zstd
+Requires: openzl
 Requires: hls
 Requires: opencv
 Requires: grpc
@@ -175,7 +176,6 @@ Requires: libunwind
 %ifnarch ppc64le
 %ifnarch riscv64
 Requires: igprof
-Requires: heaptrack
 Requires: prmon
 Requires: sccache
 %endif
