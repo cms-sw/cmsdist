@@ -1,0 +1,40 @@
+diff --git a/addons/CMakeLists.txt b/addons/CMakeLists.txt
+index 2696049..e4c0af6 100644
+--- a/addons/CMakeLists.txt
++++ b/addons/CMakeLists.txt
+@@ -2,7 +2,6 @@ add_subdirectory(APFELWrapper)
+ add_subdirectory(APFELppWrapper)
+ add_subdirectory(asciichartWrapper)
+ add_subdirectory(BasesWrapper)
+-add_subdirectory(BoostWrapper)
+ add_subdirectory(CLHEPWrapper)
+ add_subdirectory(CTMLWrapper)
+ add_subdirectory(CubaWrapper)
+diff --git a/addons/PythonWrapper/CepGenPython/Environment.h b/addons/PythonWrapper/CepGenPython/Environment.h
+index 37ae903..3db1bc5 100644
+--- a/addons/PythonWrapper/CepGenPython/Environment.h
++++ b/addons/PythonWrapper/CepGenPython/Environment.h
+@@ -18,7 +18,8 @@
+ 
+ #ifndef CepGenPython_Environment_h
+ #define CepGenPython_Environment_h
+-
++#undef _POSIX_C_SOURCE
++#undef _XOPEN_SOURCE
+ #include <Python.h>
+ 
+ #include "CepGen/Core/SteeredObject.h"
+diff --git a/addons/PythonWrapper/CepGenPython/ObjectPtr.h b/addons/PythonWrapper/CepGenPython/ObjectPtr.h
+index 5cfe044..90c7769 100644
+--- a/addons/PythonWrapper/CepGenPython/ObjectPtr.h
++++ b/addons/PythonWrapper/CepGenPython/ObjectPtr.h
+@@ -18,7 +18,8 @@
+ 
+ #ifndef CepGenPython_ObjectPtr_h
+ #define CepGenPython_ObjectPtr_h
+-
++#undef _POSIX_C_SOURCE
++#undef _XOPEN_SOURCE
+ #include <Python.h>
+ 
+ #if PY_MAJOR_VERSION < 3
