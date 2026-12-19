@@ -1,9 +1,13 @@
-### RPM external lhapdf 6.4.0
+### RPM external lhapdf 6.5.6
 %define setsversion 6.5.1c
 
-Source: http://www.hepforge.org/archive/lhapdf/LHAPDF-%{realversion}.tar.gz
+# The original HepForge archive URL returns HTTP 404:
+# http://www.hepforge.org/archive/lhapdf/LHAPDF-%{realversion}.tar.gz
+# The new HepForge download endpoint is protected by Anubis,
+# preventing automated downloads. Use the Gentoo mirror instead.
+Source: https://distfiles.gentoo.org/distfiles/48/lhapdf-%{realversion}.tar.gz
 Source1: lhapdf_makeLinks
-Source2: http://www.hepforge.org/archive/lhapdf/pdfsets/6.1/MSTW2008nlo68cl.tar.gz
+Source2: https://lhapdfsets.web.cern.ch/current/MSTW2008nlo68cl.tar.gz
 Source3: lhapdf_pdfsetsindex
 Requires: python3
 BuildRequires: py3-cython
