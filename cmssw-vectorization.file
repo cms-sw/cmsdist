@@ -2,8 +2,7 @@
 %global vectorized_packages fastjet OpenBLAS rivet gbl lwtnn opencv ucx
 %global vectorized_packages_build %{nil}
 %if 0%{?without_tensorflow} <= 0
-%global vectorized_packages       %{vectorized_packages}       tensorflow tensorflow-xla-runtime
-%global vectorized_packages_build %{vectorized_packages_build} tensorflow-sources
+%global vectorized_packages       %{vectorized_packages} tensorflow tensorflow-xla-runtime
 %endif
 %{expand:%(for t in %{vectorized_packages} ;       do echo Requires: $t;      for v in %{package_vectorization}; do echo Requires: ${t}_${v}; done; done)}
 %{expand:%(for t in %{vectorized_packages_build} ; do echo BuildRequires: $t; for v in %{package_vectorization}; do echo BuildRequires: ${t}_${v}; done; done)}
