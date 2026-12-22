@@ -3,8 +3,8 @@
 ## INITENV SET ROOTSYS %{i}
 ## INCLUDE compilation_flags
 ## INCLUDE cpp-standard
-%define tag 1b61f38ac96baeaf918a16cd789fa299248a634f
-%define branch cms/v6-40-00-patches/165ba5ad682
+%define tag b57bf28bc268c1bb5b147b9f3627833157a7a4ca
+%define branch cms/v6-40-00-patches/585d861062a
 
 %define github_user cms-sw
 Source: git+https://github.com/%{github_user}/root.git?obj=%{branch}/%{tag}&export=%{n}-%{realversion}&output=/%{n}-%{realversion}-%{tag}.tgz
