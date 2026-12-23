@@ -7,11 +7,13 @@
 %define keep_archives true
 
 Source0: git+https://github.com/ROCm/llvm-project?obj=amd-staging/therock-%{realversion}&export=%{n}-%{realversion}&output=/source.tar.gz
+Patch0: patches/rocm-llvm-structurizecfg-zero-cost-else
 BuildRequires: cmake rocm-cmake rocm-sources
 Requires: ninja rocm-core libxml2 zlib rocprofiler-register
 
 %prep
 %setup -q -n %{n}-%{realversion}
+%patch0 -p1
 
 %build
 rsync -a ${ROCM_SOURCES_ROOT}/rocm-systems/projects/rocr-runtime/runtime/hsa-runtime/ %{_builddir}/%{n}-%{realversion}/hsa-runtime/
