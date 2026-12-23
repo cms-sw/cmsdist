@@ -4,4 +4,5 @@
     <environment name="INCLUDE"   default="$TOOL_BASE/include"/>
   </client>
   <runtime name="ROCBLAS_TENSILE_LIBPATH" default="$LIBDIR/rocblas/library"/>
+  <runtime name="ROCBLAS_USE_HIPBLASLT" value="0"/>
 </tool>
