@@ -1,0 +1,170 @@
+Return a status from hipblasLtCreate and hipblasLtDestroy instead of calling exit()
+
+Reduced backport to therock-10.2 of
+  https://github.com/ROCm/rocm-libraries/pull/17650 (commit 6e98fc383b0)
+
+When a HIP call failed, for example because the GPU memory was exhausted,
+hipblasLtCreate and hipblasLtDestroy called exit(EXIT_FAILURE). In a process
+where the caller holds a lock that is also taken by a thread-local or static
+destructor, as PyTorch 2.15 does around hipblasLtCreate, this is a deadlock.
+
+hipblasLtCreate now frees what it allocated, sets *handle to NULL and returns
+the status mapped from the HIP error (HIPBLAS_STATUS_ALLOC_FAILED if out of
+memory). It also no longer dereferences a null handle if rocblaslt_create fails.
+hipblasLtDestroy always destroys the handle, and returns the first failure.
+
+diff --git a/projects/hipblaslt/library/src/amd_detail/hipblaslt.cpp b/projects/hipblaslt/library/src/amd_detail/hipblaslt.cpp
+index 11e9dc3..63936f3 100644
+--- a/projects/hipblaslt/library/src/amd_detail/hipblaslt.cpp
++++ b/projects/hipblaslt/library/src/amd_detail/hipblaslt.cpp
+@@ -31,9 +31,12 @@
+ #include "handle.h"
+ #include "hipblaslt/hipblaslt-ext-op.h"
+ #include "hipblaslt_internal.hpp"
++#include "status.h"
++#include "utility.hpp"
+ 
+ #include <hip/hip_runtime_api.h>
+ #include <iostream>
++#include <memory>
+ #include <rocblaslt.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -374,19 +377,35 @@ extern "C" {
+         }                                                               \
+     }
+ 
+-#ifndef CHECK_HIP_ERROR
+-#define CHECK_HIP_ERROR(error)                    \
+-    if(error != hipSuccess)                       \
+-    {                                             \
+-        fprintf(stderr,                           \
+-                "Hip error: '%s'(%d) at %s:%d\n", \
+-                hipGetErrorString(error),         \
+-                error,                            \
+-                __FILE__,                         \
+-                __LINE__);                        \
+-        exit(EXIT_FAILURE);                       \
++namespace
++{
++    // Frees device memory on every exit path; a failed free is ignored.
++    struct HipFree
++    {
++        void operator()(void* ptr) const noexcept
++        {
++            static_cast<void>(hipFree(ptr));
++        }
++    };
++    using DeviceMemory = std::unique_ptr<void, HipFree>;
++
++    hipError_t allocateZeroed(DeviceMemory& buffer, size_t bytes)
++    {
++        void*      ptr = nullptr;
++        hipError_t err = hipMalloc(&ptr, bytes);
++        if(err == hipSuccess)
++        {
++            buffer.reset(ptr);
++            err = hipMemset(ptr, 0, bytes);
++        }
++        return err;
+     }
+-#endif
++
++    hipblasStatus_t hipErrorToHIPStatus(hipError_t err)
++    {
++        return RocBlasLtStatusToHIPStatus(get_rocblaslt_status_for_hip_status(err));
++    }
++} // namespace
+ 
+ hipblasStatus_t hipblasLtCreate(hipblasLtHandle_t* handle)
+ try
+@@ -400,37 +419,35 @@ try
+         return HIPBLAS_STATUS_INVALID_VALUE;
+     }
+ 
+-    int             deviceId;
+-    hipError_t      err;
+-    hipblasStatus_t retval = HIPBLAS_STATUS_SUCCESS;
++    *handle = nullptr;
++
+     // Two flag regions with different shapes: GSU reduction keeps the large
+     // per-problem buffer it has always had, Stream-K gets a small one that can
+     // afford a private region per stream. Both are allocated here so that no
+     // matmul path allocates device memory, which would break hipGraph capture.
+-    void*            d_Synchronizer = nullptr;
+-    void*            d_StreamKFlags = nullptr;
++    DeviceMemory     synchronizer;
++    DeviceMemory     streamKFlags;
+     constexpr size_t gsuBytes = _rocblaslt_handle::c_syncGsuTotalElements * sizeof(int);
+     constexpr size_t skBytes  = _rocblaslt_handle::c_syncSkTotalElements * sizeof(int);
+-    CHECK_HIP_ERROR(hipMalloc(&d_Synchronizer, gsuBytes));
+-    CHECK_HIP_ERROR(hipMemset(d_Synchronizer, 0, gsuBytes));
+-    if(hipError_t e = hipMalloc(&d_StreamKFlags, skBytes); e != hipSuccess)
++    hipblasStatus_t  retval   = HIPBLAS_STATUS_SUCCESS;
++    if(hipError_t err = allocateZeroed(synchronizer, gsuBytes); err != hipSuccess)
+     {
+-        static_cast<void>(hipFree(d_Synchronizer));
+-        CHECK_HIP_ERROR(e);
++        log_error(__func__, "Synchronizer", hipGetErrorName(err));
++        retval = hipErrorToHIPStatus(err);
+     }
+-    if(hipError_t e = hipMemset(d_StreamKFlags, 0, skBytes); e != hipSuccess)
++    else if(err = allocateZeroed(streamKFlags, skBytes); err != hipSuccess)
+     {
+-        static_cast<void>(hipFree(d_StreamKFlags));
+-        static_cast<void>(hipFree(d_Synchronizer));
+-        CHECK_HIP_ERROR(e);
++        log_error(__func__, "StreamKFlags", hipGetErrorName(err));
++        retval = hipErrorToHIPStatus(err);
+     }
+-
+-    err = hipGetDevice(&deviceId);
+-    if(err == hipSuccess)
++    else
+     {
+         retval = RocBlasLtStatusToHIPStatus(rocblaslt_create((rocblaslt_handle*)handle));
+-        (*(rocblaslt_handle*)handle)->Synchronizer = d_Synchronizer;
+-        (*(rocblaslt_handle*)handle)->StreamKFlags = d_StreamKFlags;
++        if(retval == HIPBLAS_STATUS_SUCCESS)
++        {
++            (*(rocblaslt_handle*)handle)->Synchronizer = synchronizer.release();
++            (*(rocblaslt_handle*)handle)->StreamKFlags = streamKFlags.release();
++        }
+     }
+     rocblaslt::Debug::Instance().markerStop();
+     return retval;
+@@ -444,13 +461,19 @@ hipblasStatus_t hipblasLtDestroy(const hipblasLtHandle_t handle)
+ try
+ {
+     rocblaslt::Debug::Instance().markerStart("hipblasLtDestroy");
+-    if(handle != nullptr and (*(rocblaslt_handle)handle).Synchronizer != nullptr)
+-    {
+-        CHECK_HIP_ERROR(hipFree((*(rocblaslt_handle)handle).Synchronizer));
+-    }
+-    if(handle != nullptr and (*(rocblaslt_handle)handle).StreamKFlags != nullptr)
++    // The handle is always destroyed; the first failure is returned.
++    hipError_t err = hipSuccess;
++    if(handle != nullptr)
+     {
+-        CHECK_HIP_ERROR(hipFree((*(rocblaslt_handle)handle).StreamKFlags));
++        for(void* buffer : {((rocblaslt_handle)handle)->Synchronizer,
++                            ((rocblaslt_handle)handle)->StreamKFlags})
++        {
++            if(buffer == nullptr)
++                continue;
++            hipError_t freeErr = hipFree(buffer);
++            if(err == hipSuccess)
++                err = freeErr;
++        }
+     }
+ #if HIPBLASLT_HAS_GEMM_A2A_FUSION
+     if(handle != nullptr)
+@@ -460,6 +483,8 @@ try
+ #endif
+ 
+     auto status = RocBlasLtStatusToHIPStatus(rocblaslt_destroy((const rocblaslt_handle)handle));
++    if(err != hipSuccess)
++        status = hipErrorToHIPStatus(err);
+     rocblaslt::Debug::Instance().markerStop();
+     return status;
+ }
