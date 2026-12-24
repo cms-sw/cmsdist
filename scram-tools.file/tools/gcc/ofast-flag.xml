@@ -1,12 +1,12 @@
-  <tool version="1.0" revision="2">
-    <flags CXXFLAGS="-Ofast -fno-reciprocal-math"/>
-    <ifarch match="ppc64le|amd64|x86_64">
-      <flags CXXFLAGS="-mrecip=none"/>
-    </ifarch>
-    <ifarchitecture name="slc6_">
-      <ifcompiler name="llvm">
-        <flags CXXFLAGS="-fno-builtin"/>
-      </ifcompiler>
-    </ifarchitecture>
-    <flags NO_RECURSIVE_EXPORT="1"/>
-  </tool>
+<tool version="2.0" revision="2">
+  <ifcompiler name="gcc">
+    <flags CXXFLAGS="-Ofast -fno-allow-store-data-races -fno-reciprocal-math -fno-finite-math-only -D__FAST_MATH__"/>
+  </ifcompiler>
+  <ifcompiler name="llvm">
+    <flags CXXFLAGS="-O3 -ffast-math -fno-reciprocal-math -fno-finite-math-only -fveclib=libmvec"/>
+  </ifcompiler>
+  <ifarch match="ppc64le|amd64|x86_64">
+    <flags CXXFLAGS="-mrecip=none"/>
+  </ifarch>
+  <flags NO_RECURSIVE_EXPORT="1"/>
+</tool>
