@@ -8,7 +8,7 @@ Requires: json
 
 %prep
 %setup -n %{n}-%{realversion}
-sed -i -e 's|add_subdirectory(BoostWrapper)||' CepGenAddOns/CMakeLists.txt
+sed -i -e 's|add_subdirectory(BoostWrapper)||' addons/CMakeLists.txt
 
 %build
 rm -rf ../build
