@@ -1,9 +1,8 @@
 ### RPM external cepgen 1.4.0
 
 Source: https://github.com/cepgen/cepgen/archive/refs/tags/%{realversion}.tar.gz
-Patch0: cepgen-gcc15
 BuildRequires: cmake ninja
-Requires: gsl OpenBLAS hepmc hepmc3 lhapdf py3-pybind11 pythia6 pythia8 root bz2lib zlib xz python3
+Requires: gsl OpenBLAS hepmc hepmc3 lhapdf pythia6 pythia8 root sherpa bz2lib zlib xz python3
 # ROOT uses the json package, and seems to require that it be availble also when other packages use ROOT
 Requires: json
 
