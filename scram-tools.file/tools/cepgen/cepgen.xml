@@ -21,5 +21,5 @@
   <use name="lhapdf"/>
   <use name="pythia6"/>
   <use name="pythia8"/>
-  <use name="sherpa"/>
+  <use name="sherpa3"/>
 </tool>
