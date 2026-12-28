@@ -1,15 +1,14 @@
-### RPM external cepgen 1.2.5
+### RPM external cepgen 1.4.0
 
 Source: https://github.com/cepgen/cepgen/archive/refs/tags/%{realversion}.tar.gz
 Patch0: cepgen-gcc15
 BuildRequires: cmake ninja
-Requires: gsl OpenBLAS hepmc hepmc3 lhapdf pythia6 root bz2lib zlib xz python3
+Requires: gsl OpenBLAS hepmc hepmc3 lhapdf pybind11 pythia6 pythia8 root bz2lib zlib xz python3
 # ROOT uses the json package, and seems to require that it be availble also when other packages use ROOT
 Requires: json
 
 %prep
 %setup -n %{n}-%{realversion}
-%patch0 -p1
 sed -i -e 's|add_subdirectory(BoostWrapper)||' CepGenAddOns/CMakeLists.txt
 
 %build
@@ -23,7 +22,9 @@ export HEPMC_DIR=${HEPMC_ROOT}
 export HEPMC3_DIR=${HEPMC3_ROOT}
 export LHAPDF_PATH=${LHAPDF_ROOT}
 export PYTHIA6_DIR=${PYTHIA6_ROOT}
+export PYTHIA8_DIR=${PYTHIA8_ROOT}
 export ROOTSYS=${ROOT_ROOT}
+export SHERPA_DIR=${SHERPA_ROOT}
 
 cmake ../%{n}-%{realversion} \
   -G Ninja \
