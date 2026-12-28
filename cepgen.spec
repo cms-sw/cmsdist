@@ -9,6 +9,7 @@ Requires: json
 %prep
 %setup -n %{n}-%{realversion}
 sed -i -e 's|cepgen_add_addon(BoostWrapper)||' addons/CMakeLists.txt
+sed -i -e 's|LIBRARIES SHERPA::All|LIBRARIES SHERPA::All MPI::MPI_CXX|' addons/SherpaWrapper/CMakeLists.txt
 
 %build
 rm -rf ../build
@@ -29,6 +30,7 @@ cmake ../%{n}-%{realversion} \
   -G Ninja \
   -DCMAKE_INSTALL_PREFIX:PATH="%i" \
   -DCMAKE_BUILD_TYPE=%{cmake_build_type} \
+  -DCMAKE_Fortran_COMPILER=$(which gfortran) \
   -DBoost_NO_SYSTEM_PATHS=ON \
   -DGSL_ROOT_DIR="${GSL_ROOT}" \
   -DGSL_CBLAS_LIBRARY="${OPENBLAS_ROOT}/lib/libopenblas.so" \
