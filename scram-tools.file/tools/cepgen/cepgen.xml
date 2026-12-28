@@ -6,6 +6,8 @@
   <lib name="CepGenLHAPDF"/>
   <lib name="CepGenProcesses"/>
   <lib name="CepGenPythia6"/>
+  <lib name="CepGenPythia8"/>
+  <lib name="CepGenSherpa"/>
   <client>
     <environment name="LIBDIR" default="$TOOL_BASE/lib64"/>
     <environment name="INCLUDE" default="$TOOL_BASE/include"/>
@@ -18,4 +20,6 @@
   <use name="hepmc3"/>
   <use name="lhapdf"/>
   <use name="pythia6"/>
+  <use name="pythia8"/>
+  <use name="sherpa3"/>
 </tool>
