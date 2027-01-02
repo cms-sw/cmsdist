@@ -6,7 +6,7 @@
 ## INCLUDE cpp-standard
 %define keep_archives true
 
-Source0: git+https://github.com/ROCm/llvm-project?obj=amd-staging/therock-%{realversion}&export=%{n}-%{realversion}&output=/source.tar.gz
+Source0: git+https://github.com/ROCm/llvm-project?obj=release/therock-%{realversion}&export=%{n}-%{realversion}&output=/source.tar.gz
 Patch0: patches/rocm-llvm-structurizecfg-zero-cost-else
 BuildRequires: cmake rocm-cmake rocm-sources
 Requires: ninja rocm-core libxml2 zlib rocprofiler-register
